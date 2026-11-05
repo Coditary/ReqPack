@@ -1,9 +1,10 @@
-.PHONY: all clean run build build-rqp test test-unit test-smoke coverage-build test-coverage profile-build profile-tests profile-ground system-tests system-tests-parallel system-tests-live system-tests-live-parallel help install install-dev uninstall
+.PHONY: all clean run build build-rqp test test-unit test-smoke coverage-build test-coverage profile-build profile-tests profile-ground system-tests system-tests-install system-tests-all system-tests-parallel system-tests-live system-tests-live-parallel install-minimal-tests help install install-dev uninstall test-ci
 
 NPROC := $(shell command -v nproc >/dev/null 2>&1 && nproc || sysctl -n hw.ncpu 2>/dev/null || echo 2)
 JOBS := $(shell expr $(NPROC) / 4)
 BUILD_DIR := build
 RQP_BIN := $(BUILD_DIR)/rqp
+REQPACK_MONOREPO_ROOT ?= $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/..)
 
 # Local beta install (same layout as Taiji): copy into ~/.local/opt/beta-bin and ~/.local/bin
 INSTALL_DIR := $(HOME)/.local/opt/beta-bin
@@ -41,7 +42,12 @@ help:
 	@echo "  make uninstall    Remove beta install (rqp-beta + opt/beta-bin; not release symlink)"
 	@echo "  make run          Run ./build/rqp (pass ARGS='...')"
 	@echo "  make test         Run ctest"
+	@echo "  make test-ci      Run .github/workflows/tests.yml subset via nektos/act"
+	@echo "  make system-tests       Hermetic mock-plugin scenarios (Podman)"
+	@echo "  make system-tests-install  install.sh on minimal containers (needs BUNDLE= or bookworm build)"
+	@echo "  make system-tests-all   Hermetic + install suites"
 	@echo "  make system-tests-live  Run live distro container plugin lifecycle tests"
+	@echo "  make install-minimal-tests  Alias for system-tests-install"
 	@echo "  make clean        Remove build/"
 
 install: build-rqp
@@ -93,6 +99,16 @@ test-smoke: all
 system-tests:
 	@LOCAL_SYSTEM_TEST_BUILD_JOBS="$(LOCAL_SYSTEM_TEST_BUILD_JOBS)" bash scripts/run-all-local-system-tests.sh $(LOCAL_SYSTEM_TEST_SCENARIOS)
 
+system-tests-install:
+	@bundle="$(BUNDLE)"; \
+	if [ -z "$$bundle" ]; then \
+		bundle="$(BUILD_DIR)/rqp-minimal-install-test.tar.gz"; \
+		bash .github/scripts/build-linux-release-bundle.sh "$$(pwd)" "$$bundle"; \
+	fi; \
+	bash scripts/run-install-system-tests.sh --bundle "$$bundle" --repo-root "$$(pwd)"
+
+system-tests-all: system-tests system-tests-install
+
 system-tests-parallel:
 	@JOBS="$(LOCAL_SYSTEM_TEST_JOBS)" LOCAL_SYSTEM_TEST_BUILD_JOBS="$(LOCAL_SYSTEM_TEST_BUILD_JOBS)" bash scripts/run-all-local-system-tests-parallel.sh $(LOCAL_SYSTEM_TEST_SCENARIOS)
 
@@ -107,6 +123,11 @@ system-tests-live-quick:
 
 test-container-live: system-tests-live-quick
 	@:
+
+install-minimal-tests: system-tests-install
+
+test-ci:
+	@bash "$(REQPACK_MONOREPO_ROOT)/scripts/ci-local/run-act.sh" reqpack "$(REQPACK_MONOREPO_ROOT)"
 
 coverage-build:
 	cmake -S . -B $(COVERAGE_BUILD_DIR) -DCMAKE_BUILD_TYPE=Debug -DREQPACK_ENABLE_COVERAGE=ON -DRQP_SECURITY_CORE_BUILD_TESTS=ON

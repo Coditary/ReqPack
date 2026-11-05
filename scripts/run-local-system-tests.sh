@@ -284,7 +284,7 @@ run_remote_multi_container_scenario() {
     return 1
 }
 
-mapfile -t scenarios < <(printf '%s\n' "${repo_root}"/tests/system/scenarios/*/*/scenario.sh)
+mapfile -t scenarios < <(printf '%s\n' "${repo_root}"/tests/system/scenarios/*/*/scenario.sh | grep -v '/scenarios/install/')
 
 if [ -n "${scenario_filter}" ]; then
     filtered=()

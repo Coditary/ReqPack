@@ -635,6 +635,7 @@ Profiling writes reports below `build/profile/profile-data/`.
 ReqPack now has dedicated artifact-level system tests in addition to CTest-based unit and integration tests.
 
 - Linux system tests package `rqp`, build temporary runtime image in Podman, then run end-to-end fixture checks.
+- **Minimal install tests** (`make install-minimal-tests`) run `install.sh` in bare Debian/Alpine containers; see `tests/system/install-minimal/README.md`.
 - macOS system tests package `rqp`, extract bundle, then run same fixture flow natively.
 - Live container tests (`make system-tests-live`) run real package-manager lifecycles inside distro images with plugins from `reqpack-plugins` (see `tests/system/live/README.md`).
 

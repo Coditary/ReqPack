@@ -1,0 +1,13 @@
+# Smallest Debian bookworm image that satisfies install.sh tool checks (curl, tar, python3, git).
+FROM debian:bookworm-slim
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        ca-certificates \
+        curl \
+        git \
+        python3 \
+        tar \
+    && rm -rf /var/lib/apt/lists/*

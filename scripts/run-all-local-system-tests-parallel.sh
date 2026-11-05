@@ -185,6 +185,9 @@ discover_scenarios() {
     local scenario_name
     shopt -s nullglob
     for scenario_path in "${repo_root}"/tests/system/scenarios/*/*/scenario.sh; do
+        case "${scenario_path}" in
+            */scenarios/install/*) continue ;;
+        esac
         scenario_name="$(basename "$(dirname "${scenario_path}")")"
         printf '%s\n' "${scenario_name}"
     done | sort -u

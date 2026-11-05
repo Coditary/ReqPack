@@ -346,6 +346,41 @@ jobs:
             "${{ github.workspace }}" \
             "${{ matrix.target }}"
 
+  minimal-install-tests:
+    name: minimal-install-${{ matrix.target }}
+    needs:
+      - build-artifacts
+    if: ${{ !cancelled() }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-linux
+            runner: ubuntu-24.04
+          - target: aarch64-linux
+            runner: ubuntu-24.04-arm
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Podman
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends podman
+
+      - name: Download release bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: release-bundle-${{ matrix.target }}
+          path: release-artifacts
+
+      - name: Run minimal install.sh container tests
+        run: |
+          bash .github/scripts/run-minimal-install-tests.sh \
+            "release-artifacts/rqp-${{ github.sha }}-${{ matrix.target }}.tar.gz" \
+            "${{ github.workspace }}"
+
   live-container-tests:
     name: live-container-quick
     needs:
