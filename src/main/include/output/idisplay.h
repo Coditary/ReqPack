@@ -53,6 +53,8 @@ struct DisplayItemStatus {
 
 struct PackageTableDisplayContext {
 	std::vector<std::string> highlightTerms{};
+	bool wide{false};
+	bool noWrap{false};
 };
 
 // ─────────────────────────────────────────────────────────────────────────────

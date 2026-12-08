@@ -52,6 +52,11 @@ bool is_request_plugins_flag(const std::string& argument) {
     return argument == "--plugins";
 }
 
+bool action_supports_table_layout_flags(ActionType action) {
+    return action == ActionType::SEARCH || action == ActionType::LIST || action == ActionType::OUTDATED ||
+           action == ActionType::AUDIT || action == ActionType::SBOM;
+}
+
 bool action_supports_force_flag(ActionType action) {
     return action == ActionType::AUDIT || action == ActionType::SBOM || action == ActionType::SNAPSHOT ||
            action == ActionType::PACK;
@@ -78,6 +83,15 @@ std::optional<std::string> canonical_request_flag_token(ActionType action, const
     }
     if (is_request_dry_run_flag(argument)) {
         return std::string {"dry-run"};
+    }
+    if (action_supports_table_layout_flags(action) && argument == "--wide") {
+        return std::string {"wide"};
+    }
+    if (action_supports_table_layout_flags(action) && argument == "--no-wrap") {
+        return std::string {"no-wrap"};
+    }
+    if (action == ActionType::LIST && argument == "--group") {
+        return std::string {"group"};
     }
     return std::nullopt;
 }

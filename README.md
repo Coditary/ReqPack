@@ -308,7 +308,7 @@ Command-specific flags you can set in terminal:
 | --- | --- |
 | `install` | `--stdin` |
 | `update` | `--all` |
-| `search`, `list`, `outdated` | `--arch <value>`, `--type <value>` |
+| `search`, `list`, `outdated` | `--arch <value>`, `--type <value>`, `--wide`, `--no-wrap`; `list` also `--group` |
 | `audit` | `--format <table|json|cyclonedx-vex-json|sarif>`, `--output <path>`, `--force`, `--wide`, `--no-wrap` |
 | `sbom` | `--format <table|json|cyclonedx-json>`, `--output <path>`, `--force`, `--wide`, `--no-wrap` |
 | `snapshot` | `--output <path>`, `--force` |
@@ -323,8 +323,8 @@ Important CLI notes:
 - archive password can also come from `REQPACK_ARCHIVE_PASSWORD`
 - `--token` and `--username`/`--password` cannot be combined for `serve --remote`
 - `--http` and `--https` are reserved for future `serve` modes, not production-ready server protocols yet
-- `--report*` flags are accepted today, but current validator report hook is still partial
-- `--sbom-no-pretty` is accepted today, but current exporter code does not read it yet
+- `--report` writes a validator report to `--report-output` (`json` or `cyclonedx`)
+- `--sbom-no-pretty` writes compact native SBOM JSON; `--sbom-no-dependency-edges` omits the dependency graph
 
 Examples:
 

@@ -779,6 +779,25 @@ TEST_CASE("command output uses preferred outdated table widths on wide terminals
     CHECK(rendered.find("1.2.4-1.fc43") != std::string::npos);
 }
 
+TEST_CASE("command output no-wrap keeps full list description", "[unit][logger][format]") {
+    const ScopedEnvVar columns("COLUMNS", "40");
+
+    CommandOutput output;
+    output.mode = DisplayMode::LIST;
+    output.packageTable.noWrap = true;
+    output.sessionItems = {"rqp"};
+    const std::string longDescription =
+        "A compression library implementing the deflate compression method found in gzip and PKZIP";
+    output.blocks.push_back(make_command_table_block(
+        {"Name", "Version", "Type", "Platform", "Description"},
+        {{"zlib", "1.3.1", "system", "linux/x86_64", longDescription}}));
+    output.success = true;
+    output.succeeded = 1;
+
+    const std::string rendered = render_command_output_text(output);
+    CHECK(rendered.find(longDescription) != std::string::npos);
+}
+
 TEST_CASE("command output keeps list rows within terminal width", "[unit][logger][format]") {
     const ScopedEnvVar columns("COLUMNS", "76");
 

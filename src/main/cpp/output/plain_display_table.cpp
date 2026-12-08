@@ -10,6 +10,20 @@
 #include <sstream>
 #include <string>
 
+namespace {
+
+constexpr size_t kWideTableExtraWidth = 40;
+
+size_t layout_terminal_width(const PackageTableDisplayContext& context) {
+    size_t width = plain_display_internal::terminal_width();
+    if (context.wide) {
+        width += kWideTableExtraWidth;
+    }
+    return width;
+}
+
+}  // namespace
+
 std::vector<std::string> PlainDisplay::wrapText(const std::string& text, size_t width) const {
     if (text.empty()) {
         return {std::string{}};
@@ -103,7 +117,7 @@ bool PlainDisplay::isPackageSummaryTable() const {
 }
 
 void PlainDisplay::renderFieldValueTable() const {
-    const size_t terminalWidth = plain_display_internal::terminal_width();
+    const size_t terminalWidth = layout_terminal_width(packageTableContext);
     size_t keyWidth = 16;
     for (const auto& row : tableRows) {
         if (!row.empty()) {
@@ -117,7 +131,8 @@ void PlainDisplay::renderFieldValueTable() const {
     for (const auto& row : tableRows) {
         const std::string key = row.empty() ? std::string{} : row[0];
         const std::string value = row.size() > 1 ? row[1] : std::string{};
-        const std::vector<std::string> wrapped = wrapText(value, valueWidth);
+        const std::vector<std::string> wrapped =
+            packageTableContext.noWrap ? std::vector<std::string> {value} : wrapText(value, valueWidth);
         for (size_t lineIndex = 0; lineIndex < wrapped.size(); ++lineIndex) {
             if (lineIndex == 0) {
                 out() << std::left << std::setw(static_cast<int>(keyWidth)) << decorateHeader(key) << ": ";
@@ -132,7 +147,8 @@ void PlainDisplay::renderFieldValueTable() const {
 }
 
 void PlainDisplay::renderWrappedPackageTable() const {
-    const size_t terminalWidth = plain_display_internal::terminal_width();
+    const size_t terminalWidth = layout_terminal_width(packageTableContext);
+    const bool noWrap = packageTableContext.noWrap;
     const bool hasSystem = !tableHeaders.empty() && tableHeaders[0] == "System";
     const bool outdated = std::find(tableHeaders.begin(), tableHeaders.end(), "Installed") != tableHeaders.end()
         && std::find(tableHeaders.begin(), tableHeaders.end(), "Latest") != tableHeaders.end();
@@ -239,28 +255,41 @@ void PlainDisplay::renderWrappedPackageTable() const {
         remaining -= taken;
     };
 
-    const size_t desiredSummaryWidth = availableWidth == 0 ? static_cast<size_t>(0) : std::min(preferredSummaryWidth, availableWidth);
-    const size_t maxNonSummaryWidth = availableWidth > desiredSummaryWidth ? availableWidth - desiredSummaryWidth : 0;
-    size_t remaining = usedNonSummaryWidth() > maxNonSummaryWidth ? usedNonSummaryWidth() - maxNonSummaryWidth : 0;
-    if (hasTargetSystems) {
-        shrinkColumn(targetSystemsIndex, remaining);
-    }
-    shrinkColumn(nameIndex, remaining);
-    if (hasSystem) {
-        shrinkColumn(systemIndex, remaining);
-    }
-    if (extended) {
-        shrinkColumn(typeIndex, remaining);
-        shrinkColumn(archIndex, remaining);
-    }
-    if (outdated) {
-        shrinkColumn(installedIndex, remaining);
-        shrinkColumn(latestIndex, remaining);
-    } else {
-        shrinkColumn(versionIndex, remaining);
+    if (!noWrap) {
+        const size_t desiredSummaryWidth =
+            availableWidth == 0 ? static_cast<size_t>(0) : std::min(preferredSummaryWidth, availableWidth);
+        const size_t maxNonSummaryWidth = availableWidth > desiredSummaryWidth ? availableWidth - desiredSummaryWidth : 0;
+        size_t remaining = usedNonSummaryWidth() > maxNonSummaryWidth ? usedNonSummaryWidth() - maxNonSummaryWidth : 0;
+        if (hasTargetSystems) {
+            shrinkColumn(targetSystemsIndex, remaining);
+        }
+        shrinkColumn(nameIndex, remaining);
+        if (hasSystem) {
+            shrinkColumn(systemIndex, remaining);
+        }
+        if (extended) {
+            shrinkColumn(typeIndex, remaining);
+            shrinkColumn(archIndex, remaining);
+        }
+        if (outdated) {
+            shrinkColumn(installedIndex, remaining);
+            shrinkColumn(latestIndex, remaining);
+        } else {
+            shrinkColumn(versionIndex, remaining);
+        }
     }
 
-    widths[summaryIndex] = availableWidth > usedNonSummaryWidth() ? availableWidth - usedNonSummaryWidth() : 0;
+    if (noWrap) {
+        size_t summaryWidth = tableHeaders[summaryIndex].size();
+        for (const auto& row : tableRows) {
+            if (summaryIndex < row.size()) {
+                summaryWidth = std::max(summaryWidth, row[summaryIndex].size());
+            }
+        }
+        widths[summaryIndex] = summaryWidth;
+    } else {
+        widths[summaryIndex] = availableWidth > usedNonSummaryWidth() ? availableWidth - usedNonSummaryWidth() : 0;
+    }
 
     const auto totalTableWidth = [&]() {
         size_t total = separatorWidth;
@@ -322,7 +351,9 @@ void PlainDisplay::renderWrappedPackageTable() const {
         }
     };
 
-    shrinkToFitTerminal();
+    if (!noWrap) {
+        shrinkToFitTerminal();
+    }
 
     for (size_t i = 0; i < tableHeaders.size(); ++i) {
         if (i + 1 == tableHeaders.size()) {
@@ -339,7 +370,9 @@ void PlainDisplay::renderWrappedPackageTable() const {
         for (size_t i = 0; i < tableHeaders.size(); ++i) {
             const std::string cell = i < row.size() ? row[i] : std::string{};
             std::string segment;
-            if (i == summaryIndex) {
+            if (noWrap) {
+                segment = cell;
+            } else if (i == summaryIndex) {
                 segment = plain_display_internal::truncate_end(cell, widths[i]);
             } else if (i == nameIndex) {
                 std::string compact = cell;
@@ -376,7 +409,8 @@ bool PlainDisplay::isPlatformPackageTable() const {
 }
 
 void PlainDisplay::renderPlatformPackageTable() const {
-    const size_t terminalWidth = plain_display_internal::terminal_width();
+    const size_t terminalWidth = layout_terminal_width(packageTableContext);
+    const bool noWrap = packageTableContext.noWrap;
     const bool tty = plain_display_internal::stdout_is_tty();
     const size_t descriptionIndex = static_cast<size_t>(
         std::find(tableHeaders.begin(), tableHeaders.end(), "Description") - tableHeaders.begin());
@@ -423,13 +457,13 @@ void PlainDisplay::renderPlatformPackageTable() const {
             }
         }
         width += 2;
-        if (columnIndex == nameIndex) {
+        if (columnIndex == nameIndex && !noWrap && !packageTableContext.wide) {
             width = std::min(width, static_cast<size_t>(24));
         }
         if (tableHeaders[columnIndex] == "Type") {
             width = std::max(width, uppercaseHeader(tableHeaders[columnIndex]).size());
         }
-        if (tableHeaders[columnIndex] == "Platform") {
+        if (tableHeaders[columnIndex] == "Platform" && !noWrap && !packageTableContext.wide) {
             width = std::min(width, static_cast<size_t>(16));
         }
         widths[columnIndex] = width;
@@ -444,12 +478,22 @@ void PlainDisplay::renderPlatformPackageTable() const {
     };
 
     const size_t usedWithoutDescription = totalWidth() - widths[descriptionIndex];
-    widths[descriptionIndex] = terminalWidth > usedWithoutDescription ? terminalWidth - usedWithoutDescription : 8;
-    while (totalWidth() > terminalWidth && widths[descriptionIndex] > 4) {
-        --widths[descriptionIndex];
+    if (noWrap) {
+        size_t descriptionWidth = uppercaseHeader(tableHeaders[descriptionIndex]).size();
+        for (const auto& row : tableRows) {
+            if (descriptionIndex < row.size()) {
+                descriptionWidth = std::max(descriptionWidth, plain_display_internal::visual_length(row[descriptionIndex]));
+            }
+        }
+        widths[descriptionIndex] = descriptionWidth + 2;
+    } else {
+        widths[descriptionIndex] = terminalWidth > usedWithoutDescription ? terminalWidth - usedWithoutDescription : 8;
+        while (totalWidth() > terminalWidth && widths[descriptionIndex] > 4) {
+            --widths[descriptionIndex];
+        }
     }
 
-    if (!tty) {
+    if (!tty && !noWrap && !packageTableContext.wide) {
         for (const auto& row : tableRows) {
             for (size_t columnIndex = 0; columnIndex < columnCount; ++columnIndex) {
                 const std::string cell = columnIndex < row.size() ? row[columnIndex] : std::string{};
@@ -490,7 +534,9 @@ void PlainDisplay::renderPlatformPackageTable() const {
             if (columnIndex == descriptionIndex && plain.empty()) {
                 plain = "-";
             }
-            plain = plain_display_internal::truncate_end(plain, widths[columnIndex]);
+            if (!noWrap) {
+                plain = plain_display_internal::truncate_end(plain, widths[columnIndex]);
+            }
             out() << decorateCell(columnIndex, plain);
             const size_t padding = widths[columnIndex] > plain_display_internal::visual_length(plain)
                 ? widths[columnIndex] - plain_display_internal::visual_length(plain)

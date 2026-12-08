@@ -143,7 +143,7 @@ Logging kompakt in Hilfe: `--[no-]log-console`, `--[no-]log-capture-display`, `-
 | `audit`, `sbom`, `snapshot`, `pack` | `-o` → output path, `-f` → `force` |
 | `pack` (Metadaten) | `--pack-*` → `Request.packMetadata`; Env `REQPACK_PACK_*` füllt fehlende Felder beim Build |
 | `install`, `remove`, `update` | `-n` → `dry-run` in Request.flags (+ global) |
-| `search`, `list`, `outdated` | `--show-arch` (statt `-v` für Arch-Spalte) |
+| `search`, `list`, `outdated` | `--show-arch` (statt `-v` für Arch-Spalte), `--wide`, `--no-wrap`; `list` zusätzlich `--group` |
 
 ---
 
