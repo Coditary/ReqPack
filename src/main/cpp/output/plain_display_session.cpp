@@ -54,7 +54,8 @@ bool PlainDisplay::tryMarkItemSuccess(const std::string& itemId) {
 void PlainDisplay::onSessionBegin(DisplayMode mode, const std::vector<std::string>& items) {
     setSessionContext(mode, items);
     if (mode == DisplayMode::LIST || mode == DisplayMode::SEARCH || mode == DisplayMode::OUTDATED
-        || mode == DisplayMode::INFO) {
+        || mode == DisplayMode::INFO || mode == DisplayMode::SBOM || mode == DisplayMode::SNAPSHOT
+        || mode == DisplayMode::PACK || mode == DisplayMode::IDLE) {
         return;
     }
     std::lock_guard<std::mutex> lock(mtx);
@@ -73,7 +74,6 @@ void PlainDisplay::onSessionEnd(bool success, int succeeded, int skipped, int fa
         return;
     }
 
-    out() << '\n';
     const bool failStyle = failed > 0 || !success;
     if (failStyle) {
         out() << decorateSummaryFail(*summary) << '\n';
@@ -275,6 +275,9 @@ void PlainDisplay::onItemSkipped(const std::string& itemId, const std::string& r
 }
 
 void PlainDisplay::onMessage(const std::string& text, const std::string& source) {
+    if (plain_display_internal::trim_trailing_newlines(text).empty()) {
+        return;
+    }
     if (Logger::instance().quietTransactionTranscript() && !source.empty() && source.find(':') != std::string::npos) {
         const std::string trimmed = plain_display_internal::trim_trailing_newlines(text);
         if (trimmed.rfind("Cause:", 0) == 0 || trimmed.rfind("Fix:", 0) == 0) {
@@ -284,7 +287,7 @@ void PlainDisplay::onMessage(const std::string& text, const std::string& source)
     if (!source.empty()) {
         out() << plain_display_internal::kIndent << '[' << source << "]  " << decorateMessage(text) << '\n';
     } else {
-        out() << plain_display_internal::kIndent << decorateMessage(text) << '\n';
+        out() << decorateMessage(text) << '\n';
     }
     out().flush();
 }

@@ -78,9 +78,6 @@ std::optional<std::string> canonical_request_flag_token(ActionType action, const
     if (is_request_dry_run_flag(argument)) {
         return std::string {"dry-run"};
     }
-    if (argument.rfind("--", 0) == 0 && argument.size() > 2) {
-        return argument.substr(2);
-    }
     return std::nullopt;
 }
 

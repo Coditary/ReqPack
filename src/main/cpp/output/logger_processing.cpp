@@ -283,8 +283,8 @@ void Logger::processEvent(const OutputEvent& event) {
             if (categoryEnabled) {
                 logger->log(event.context.level, logger_render_output_event(event));
             }
-            if (categoryEnabled && activeDisplay != nullptr
-                && (event.context.level >= spdlog::level::warn || consoleOutputEnabled.load(std::memory_order_acquire))) {
+            if (categoryEnabled && activeDisplay != nullptr && event.context.level >= spdlog::level::warn
+                && !consoleOutputEnabled.load(std::memory_order_acquire)) {
                 activeDisplay->onMessage(logger_format_message(event.context));
             }
             if (event.context.level == spdlog::level::critical) {

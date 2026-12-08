@@ -9,6 +9,7 @@
 #include <spdlog/sinks/basic_file_sink.h>
 
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <deque>
 #include <mutex>
@@ -130,7 +131,7 @@ class Logger {
 	std::shared_ptr<spdlog::logger> logger;
 	std::vector<spdlog::sink_ptr>   sinks;
 	/// Reference to the console sink so its level can be muted when a display renderer is active.
-	std::shared_ptr<spdlog::sinks::stdout_color_sink_mt> consoleSink;
+	std::shared_ptr<spdlog::sinks::sink> consoleSink;
 	std::shared_ptr<spdlog::sinks::basic_file_sink_mt> textFileSink;
 	std::thread                     worker;
 	std::deque<OutputEvent>         queue;
@@ -153,6 +154,7 @@ class Logger {
 	/// IDisplay implementation; accessed only on the worker thread after set.
 	std::atomic<IDisplay*>          display{nullptr};
 	std::atomic<int>                activeDisplayMode_{static_cast<int>(DisplayMode::IDLE)};
+	std::chrono::steady_clock::time_point processStartedAt_{std::chrono::steady_clock::now()};
 
 	Logger(const Logger&)            = delete;
 	Logger& operator=(const Logger&) = delete;
@@ -184,6 +186,8 @@ public:
 	void setPattern(const std::string& pattern);
 	void setConsoleOutput(bool enable);
 	bool isConsoleOutputEnabled() const;
+	void markProcessStart();
+	double processElapsedSeconds() const;
 	DisplayMode activeDisplayMode() const;
 	/// Hide plugin transcript/progress chrome during install/remove/update unless --verbose.
 	bool quietTransactionTranscript() const;

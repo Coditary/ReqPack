@@ -134,10 +134,6 @@ void Logger::updateConsoleSinkLevel() {
         consoleSink->set_level(spdlog::level::off);
         return;
     }
-    if (display.load(std::memory_order_acquire) != nullptr) {
-        consoleSink->set_level(spdlog::level::off);
-        return;
-    }
     consoleSink->set_level(spdlog::level::trace);
 }
 
@@ -156,6 +152,14 @@ void Logger::setConsoleOutput(bool enable) {
 
 bool Logger::isConsoleOutputEnabled() const {
     return consoleOutputEnabled.load(std::memory_order_acquire);
+}
+
+void Logger::markProcessStart() {
+    processStartedAt_ = std::chrono::steady_clock::now();
+}
+
+double Logger::processElapsedSeconds() const {
+    return std::chrono::duration<double>(std::chrono::steady_clock::now() - processStartedAt_).count();
 }
 
 DisplayMode Logger::activeDisplayMode() const {

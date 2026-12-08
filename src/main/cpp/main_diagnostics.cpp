@@ -1,5 +1,33 @@
 #include "main_diagnostics.h"
 
+#include <rqp/security/json_util.h>
+
+#include <iostream>
+
+void emit_cli_failure(bool jsonOutput, const std::string& message, const std::string& hint) {
+    if (jsonOutput) {
+        std::cout << "{\"ok\":false,\"error\":\"" << rqp_json_escape(message) << "\"}\n";
+        std::cout.flush();
+    }
+    std::cerr << "error: " << message << '\n';
+    if (!hint.empty()) {
+        std::cerr << "hint: " << hint << '\n';
+    }
+    std::cerr.flush();
+}
+
+int cli_failure_exit_code(const std::string& message) {
+    if (message.rfind("unknown command ", 0) == 0) {
+        return 1;
+    }
+    if (message.rfind("unknown flag ", 0) == 0 || message.rfind("missing value", 0) == 0 ||
+        message.rfind("invalid value", 0) == 0 || message.rfind("invalid command", 0) == 0 ||
+        message.rfind("The following", 0) == 0) {
+        return 2;
+    }
+    return 1;
+}
+
 DiagnosticMessage config_override_diagnostic(const std::string& details) {
     return make_error_diagnostic(
         "config",

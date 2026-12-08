@@ -133,15 +133,6 @@ std::set<std::string> discover_primary_systems(const ReqPackConfig& config) {
     std::set<std::string> systems;
     systems.insert("rqp");
 
-    RegistryDatabase registryDatabase(config);
-    if (registryDatabase.ensureReady()) {
-        for (const RegistryRecord& record : registryDatabase.getAllRecords()) {
-            if (!record.alias && !registry_record_is_package_entry(record)) {
-                systems.insert(to_lower_copy(record.name));
-            }
-        }
-    }
-
     append_enabled_gateways(config, systems);
     collect_plugin_bundle_systems(config.registry.pluginDirectory, systems);
 

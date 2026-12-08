@@ -19,9 +19,11 @@
 #include "output/command_output.h"
 #include "output/idisplay.h"
 #include "output/logger.h"
+#include "output/package_info_format.h"
 #include "output/query_result_json.h"
 
 #include <exception>
+#include <filesystem>
 #include <iostream>
 #include <memory>
 #include <string>
@@ -40,7 +42,34 @@ int run_host_refresh(Logger& logger) {
     return 0;
 }
 
+int count_installed_plugins(const ReqPackConfig& config) {
+    int count = 1;
+    std::error_code error;
+    const std::filesystem::path pluginRoot(config.registry.pluginDirectory);
+    if (!std::filesystem::exists(pluginRoot, error)) {
+        return count;
+    }
+    for (const auto& entry : std::filesystem::directory_iterator(pluginRoot, error)) {
+        if (!entry.is_directory()) {
+            continue;
+        }
+        if (std::filesystem::exists(entry.path() / "run.lua")) {
+            ++count;
+        }
+    }
+    return count;
+}
+
 int run_info_command(const ReqPackConfig& config, Logger& logger) {
+    PackageInfo info;
+    info.system = "rqp";
+    info.name = config.applicationName.empty() ? "ReqPack" : config.applicationName;
+    info.version = reqpack_build_release_id();
+    info.status = "builtin";
+    info.summary = "ReqPack Native Package Manager";
+    info.description = info.summary;
+    info.extraFields.emplace_back("Plugins", std::to_string(count_installed_plugins(config)) + " installed");
+
     if (config.display.jsonOutput) {
         emit_local_rqp_info_json(config, reqpack_build_release_id());
         logger.flushSync();
@@ -49,12 +78,7 @@ int run_info_command(const ReqPackConfig& config, Logger& logger) {
     CommandOutput output;
     output.mode = DisplayMode::INFO;
     output.sessionItems = {"rqp"};
-    output.blocks.push_back(make_command_field_value_block({
-        {.key = "System", .value = "rqp"},
-        {.key = "Name", .value = config.applicationName},
-        {.key = "Version", .value = reqpack_build_release_id()},
-        {.key = "Description", .value = "ReqPack self metadata"},
-    }));
+    output.blocks.push_back(make_command_raw_text_block(format_package_info(info)));
     output.success = true;
     output.succeeded = 1;
     render_command_output(output);
@@ -192,7 +216,7 @@ int dispatch_main_command(Cli& cli,
     }
 
     if (is_version_command(rawArguments)) {
-        logger.logStdout(config.applicationName + " " + reqpack_build_release_id());
+        std::cout << config.applicationName << ' ' << reqpack_build_release_id() << '\n';
         logger.flushSync();
         return 0;
     }
@@ -246,11 +270,31 @@ int dispatch_main_command(Cli& cli,
     const std::vector<Request> requests = cli.parse(argc, argv, config);
     if (requests.empty()) {
         if (cli.parseFailed()) {
-            if (!cli.lastParseError().empty()) {
-                logger.diagnostic(config_override_diagnostic(cli.lastParseError()));
+            std::string parseError = cli.lastParseError();
+            if (parseError.empty()) {
+                parseError = "command line could not be parsed";
             }
+            std::string hint = "Run 'rqp --help' or 'rqp <command> -h'. Nothing was changed.";
+            if (parseError.rfind("unknown flag ", 0) == 0 || parseError.rfind("missing value for flag ", 0) == 0) {
+                std::string hintCommand = "rqp";
+                for (std::size_t index = 0; index < rawArguments.size(); ++index) {
+                    const std::string& argument = rawArguments[index];
+                    if (argument == "--config" || argument == "-c" || argument == "--plugin-dir" ||
+                        argument == "--registry" || argument == "--log-level" || argument == "--jobs" ||
+                        argument == "-j") {
+                        ++index;
+                        continue;
+                    }
+                    if (!argument.empty() && argument.front() != '-') {
+                        hintCommand = "rqp " + argument;
+                        break;
+                    }
+                }
+                hint = "Run '" + hintCommand + " -h'. Nothing was changed.";
+            }
+            emit_cli_failure(config.display.jsonOutput, parseError, hint);
             logger.flushSync();
-            return 1;
+            return cli_failure_exit_code(parseError);
         }
         cli.print_help();
         logger.flushSync();

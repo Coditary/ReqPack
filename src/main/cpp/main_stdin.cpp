@@ -142,12 +142,16 @@ int run_stdin_action_batch(Cli& cli,
                            ActionType expectedAction,
                            const std::string& actionName) {
     Logger& logger = Logger::instance();
+    const auto finish = [&logger](int code) {
+        logger.flushSync();
+        return code;
+    };
     const std::vector<StdinCommand> commands = read_stdin_commands(std::cin);
     std::vector<Request> requests;
     const ReqPackConfigOverrides inheritedOverrides = extract_cli_config_overrides(inheritedArguments);
     if (inheritedOverrides.errorMessage.has_value()) {
         logger.diagnostic(config_override_diagnostic(inheritedOverrides.errorMessage.value()));
-        return 1;
+        return finish(1);
     }
     ReqPackConfig effectiveConfig = apply_config_overrides(config, inheritedOverrides);
 
@@ -159,7 +163,7 @@ int run_stdin_action_batch(Cli& cli,
         const std::vector<std::string> commandTokens = tokenize_command_line(command.text);
         if (commandTokens.empty()) {
             logger.diagnostic(stdin_syntax_diagnostic(command.lineNumber, command.text));
-            return 1;
+            return finish(1);
         }
 
         const std::vector<std::string> actionTokens = action_stdin_payload_tokens(commandTokens, actionName);
@@ -167,23 +171,23 @@ int run_stdin_action_batch(Cli& cli,
         const ReqPackConfigOverrides mergedOverrides = extract_cli_config_overrides(mergedTokens);
         if (mergedOverrides.errorMessage.has_value()) {
             logger.diagnostic(config_override_diagnostic("stdin line " + std::to_string(command.lineNumber) + ": " + mergedOverrides.errorMessage.value()));
-            return 1;
+            return finish(1);
         }
         effectiveConfig = apply_config_overrides(effectiveConfig, mergedOverrides);
         const std::vector<Request> parsed = cli.parse(mergedTokens, effectiveConfig);
         if (parsed.empty()) {
             if (!cli.lastParseError().empty()) {
                 logger.diagnostic(config_override_diagnostic("stdin line " + std::to_string(command.lineNumber) + ": " + cli.lastParseError()));
-                return 1;
+                return finish(1);
             }
             logger.diagnostic(stdin_parse_diagnostic(command.lineNumber, command.text));
-            return 1;
+            return finish(1);
         }
 
         for (const Request& request : parsed) {
             if (request.action != expectedAction) {
                 logger.diagnostic(stdin_action_only_diagnostic(command.lineNumber, actionName));
-                return 1;
+                return finish(1);
             }
             requests.push_back(request);
         }
@@ -191,13 +195,12 @@ int run_stdin_action_batch(Cli& cli,
 
     if (requests.empty()) {
         logger.diagnostic(stdin_empty_batch_diagnostic(actionName));
-        return 1;
+        return finish(1);
     }
 
     Orchestrator orchestrator(std::move(requests), effectiveConfig);
     const int result = orchestrator.run();
-    logger.flushSync();
-    return result;
+    return finish(result);
 }
 
 int run_stdin_serve_loop(Cli& cli,
@@ -261,5 +264,6 @@ int run_stdin_serve_loop(Cli& cli,
         logger.flushSync();
     }
 
+    logger.flushSync();
     return exitCode;
 }

@@ -20,13 +20,13 @@ bool has_measurable_progress(const DisplayProgressMetrics& metrics) {
 
 bool use_live_progress_for(DisplayMode mode) {
 	switch (mode) {
-		case DisplayMode::LIST:
-		case DisplayMode::SEARCH:
-		case DisplayMode::OUTDATED:
-		case DisplayMode::INFO:
-			return false;
-		default:
+		case DisplayMode::INSTALL:
+		case DisplayMode::REMOVE:
+		case DisplayMode::UPDATE:
+		case DisplayMode::ENSURE:
 			return true;
+		default:
+			return false;
 	}
 }
 
@@ -137,9 +137,7 @@ std::string LiveDisplay::format_session_summary(const bool success,
                                                 const int succeeded,
                                                 const int skipped,
                                                 const int failed) const {
-	const double elapsed = sessionStarted_.time_since_epoch().count() == 0
-	                           ? -1.0
-	                           : std::chrono::duration<double>(std::chrono::steady_clock::now() - sessionStarted_).count();
+	const double elapsed = Logger::instance().processElapsedSeconds();
 	const std::optional<std::string> summary = plain_display_internal::session_summary_text(
 	    sessionMode_, success, succeeded, skipped, failed, static_cast<int>(sessionItems_.size()), elapsed);
 	if (!summary.has_value()) {

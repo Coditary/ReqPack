@@ -407,7 +407,6 @@ std::string format_package_info(const PackageInfo& info) {
 	const bool showLongDescription = !description.empty() && !iequals_trimmed(description, summary);
 
 	std::ostringstream output;
-	output << '\n';
 	output << wrap(displayName, "bold cyan", style);
 	if (!version.empty()) {
 		output << ' ' << wrap(version, "yellow", style);
@@ -459,6 +458,9 @@ std::string format_package_info(const PackageInfo& info) {
 	if (!info.tags.empty()) {
 		append_row(metadata, "Tags", format_tags_metadata_value(info.tags, style));
 	}
+	for (const auto& [key, value] : info.extraFields) {
+		append_row(metadata, key, value);
+	}
 
 	output << render_section("Metadata", metadata, style, sectionLabelWidth, urlMaxWidth);
 
@@ -485,18 +487,9 @@ std::string format_package_info(const PackageInfo& info) {
 	append_row(relations, "Replaces", join_values(info.replaces));
 	output << render_section("Relations", relations, style, sectionLabelWidth, urlMaxWidth);
 
-	if (!info.extraFields.empty()) {
-		std::vector<SectionRow> extra;
-		for (const auto& [key, value] : info.extraFields) {
-			append_row(extra, key, value);
-		}
-		output << render_section("Details", extra, style, sectionLabelWidth, urlMaxWidth);
-	}
-
 	if (showLongDescription) {
 		output << render_description_block(description, style, terminalWidth);
 	}
 
-	output << '\n';
 	return output.str();
 }

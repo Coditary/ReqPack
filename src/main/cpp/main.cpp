@@ -45,6 +45,7 @@ void configure_logger_from_config(Logger& logger, const ReqPackConfig& config) {
 
 int main(int argc, char* argv[]) {
     (void)std::setlocale(LC_ALL, "");
+    Logger::instance().markProcessStart();
 
     if (const std::optional<int> completionExit = try_handle_completion_cli(argc, argv)) {
         return completionExit.value();
@@ -84,18 +85,26 @@ int main(int argc, char* argv[]) {
 
     Cli cli;
     const ReqPackConfigOverrides configOverrides = cli.parseConfigOverrides(argc, argv);
+    const bool jsonOutput = configOverrides.jsonOutput.value_or(false);
     if (configOverrides.errorMessage.has_value()) {
-        Logger& logger = Logger::instance();
-        logger.diagnostic(config_override_diagnostic(configOverrides.errorMessage.value()));
-        logger.flushSync();
+        emit_cli_failure(jsonOutput, configOverrides.errorMessage.value(),
+                         "Check the flag spelling and pass its required value. Nothing was changed.");
         curl_global_cleanup();
-        return 1;
+        return cli_failure_exit_code(configOverrides.errorMessage.value());
     }
 
     const std::filesystem::path configPath = configOverrides.configPath.value_or(default_reqpack_config_path());
     ReqPackConfig defaults = default_reqpack_config();
     defaults.registry.remoteUrl = DEFAULT_MAIN_REGISTRY_URL;
-    const ReqPackConfig fileConfig = load_config_from_lua(configPath, defaults);
+    ReqPackConfig fileConfig;
+    try {
+        fileConfig = load_config_from_lua(configPath, defaults);
+    } catch (const ConfigLoadError& error) {
+        emit_cli_failure(jsonOutput, error.what(),
+                         "Fix the reported file and line. ReqPack refused to continue with defaults or another config.");
+        curl_global_cleanup();
+        return 1;
+    }
     ReqPackConfig config = apply_config_overrides(fileConfig, configOverrides);
 
     const std::filesystem::path workspacePluginDirectory = std::filesystem::current_path() / "plugins";
@@ -108,6 +117,10 @@ int main(int argc, char* argv[]) {
 
     Logger& logger = Logger::instance();
     configure_logger_from_config(logger, config);
+    if (config.logging.consoleOutput && !configOverrides.logLevel.has_value() &&
+        config.logging.level != LogLevel::TRACE && config.logging.level != LogLevel::DEBUG) {
+        logger.setLevel("debug");
+    }
     wire_reqpack_security_runtime();
     if (config.display.jsonOutput) {
         logger.setJsonOutputMode(true);
@@ -118,6 +131,14 @@ int main(int argc, char* argv[]) {
     if (!config.display.jsonOutput) {
         display = create_display(config.display);
         logger.setDisplay(display.get());
+    }
+
+    if (config.logging.consoleOutput && !config.display.jsonOutput) {
+        logger.info("config: " + configPath.string());
+        logger.info("plugins: " + config.registry.pluginDirectory);
+        if (!config.registry.remoteUrl.empty()) {
+            logger.info("registry: " + config.registry.remoteUrl);
+        }
     }
 
     const int result = dispatch_main_command(

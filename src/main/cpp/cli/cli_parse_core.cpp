@@ -73,8 +73,14 @@ std::vector<Request> parse_argv(CLI::App& app, int argc, char* argv[], const Req
 
     try {
         app.parse(argc, argv);
-    } catch (const CLI::ParseError&) {
+    } catch (const CLI::ParseError& error) {
         state.lastParseFailed = true;
+        std::string message = error.what();
+        const std::size_t newline = message.find('\n');
+        if (newline != std::string::npos) {
+            message.resize(newline);
+        }
+        state.lastParseError = message.empty() ? "invalid command line" : message;
         return {};
     }
 
@@ -163,6 +169,12 @@ std::vector<Request> parse_arguments(const std::vector<std::string>& arguments, 
 
     bool implicitSearch = false;
     if (action == ActionType::UNKNOWN) {
+        const std::string unknown = requestArguments.empty() ? std::string {} : requestArguments.front();
+        if (!unknown.empty() && !cli_internal::is_flag_argument(unknown)) {
+            state.lastParseFailed = true;
+            state.lastParseError = "unknown command '" + unknown + "'";
+            return {};
+        }
         if (cli_internal::resolve_default_search_system(config).empty()) {
             state.lastParseFailed = true;
             return requests;
@@ -282,11 +294,13 @@ std::vector<Request> parse_arguments(const std::vector<std::string>& arguments, 
         if (action == ActionType::SBOM && argument == "--format") {
             if (index + 1 >= requestArguments.size()) {
                 state.lastParseFailed = true;
+                state.lastParseError = "missing value for flag '--format'";
                 return false;
             }
             sbomOutputFormat = requestArguments[++index];
             if (!sbom_output_format_from_string(sbomOutputFormat).has_value()) {
                 state.lastParseFailed = true;
+                state.lastParseError = "invalid value for flag '--format': " + sbomOutputFormat;
                 return false;
             }
             return true;
@@ -294,6 +308,7 @@ std::vector<Request> parse_arguments(const std::vector<std::string>& arguments, 
         if (action == ActionType::SBOM && is_request_output_path_flag(argument)) {
             if (index + 1 >= requestArguments.size()) {
                 state.lastParseFailed = true;
+                state.lastParseError = "missing value for flag '" + argument + "'";
                 return false;
             }
             sbomOutputPath = requestArguments[++index];
@@ -302,11 +317,13 @@ std::vector<Request> parse_arguments(const std::vector<std::string>& arguments, 
         if (action == ActionType::AUDIT && argument == "--format") {
             if (index + 1 >= requestArguments.size()) {
                 state.lastParseFailed = true;
+                state.lastParseError = "missing value for flag '--format'";
                 return false;
             }
             auditOutputFormat = requestArguments[++index];
             if (!audit_output_format_from_string(auditOutputFormat).has_value()) {
                 state.lastParseFailed = true;
+                state.lastParseError = "invalid value for flag '--format': " + auditOutputFormat;
                 return false;
             }
             return true;
@@ -314,6 +331,7 @@ std::vector<Request> parse_arguments(const std::vector<std::string>& arguments, 
         if (action == ActionType::AUDIT && is_request_output_path_flag(argument)) {
             if (index + 1 >= requestArguments.size()) {
                 state.lastParseFailed = true;
+                state.lastParseError = "missing value for flag '" + argument + "'";
                 return false;
             }
             auditOutputPath = requestArguments[++index];
@@ -337,10 +355,12 @@ std::vector<Request> parse_arguments(const std::vector<std::string>& arguments, 
             return true;
         }
         if (argument.rfind("--", 0) == 0 && argument.size() > 2) {
-            flags.push_back(argument.substr(2));
-            return true;
+            state.lastParseFailed = true;
+            state.lastParseError = "unknown flag '" + argument + "'";
+            return false;
         }
         state.lastParseFailed = true;
+        state.lastParseError = "unknown flag '" + argument + "'";
         return false;
     };
 
@@ -374,6 +394,15 @@ std::vector<Request> parse_arguments(const std::vector<std::string>& arguments, 
     if (uses_unified_package_targets(action)) {
         for (std::size_t i = actionIndex + 1; i < requestArguments.size(); ++i) {
             const std::string& arg = requestArguments[i];
+            if (arg == "-b" || arg == "--backend") {
+                if (i + 1 >= requestArguments.size()) {
+                    state.lastParseFailed = true;
+                    state.lastParseError = "missing value for flag '" + arg + "'";
+                    return {};
+                }
+                ++i;
+                continue;
+            }
             if (is_flag_argument(arg)) {
                 if (!consume_request_flag(i, global_flags)) {
                     return {};
@@ -462,6 +491,7 @@ std::vector<Request> parse_arguments(const std::vector<std::string>& arguments, 
         if (argument == "-b" || argument == "--backend") {
             if (i + 1 >= requestArguments.size()) {
                 state.lastParseFailed = true;
+                state.lastParseError = "missing value for flag '" + argument + "'";
                 return {};
             }
             currentSystem = to_lower_copy(requestArguments[++i]);

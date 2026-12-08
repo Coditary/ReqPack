@@ -12,7 +12,7 @@ Logger* LOGGER_INSTANCE = nullptr;
 }  // namespace
 
 Logger::Logger() {
-    auto consoleSinkHandle = std::make_shared<spdlog::sinks::stdout_color_sink_mt>();
+    auto consoleSinkHandle = std::make_shared<spdlog::sinks::stderr_color_sink_mt>();
     consoleSink = consoleSinkHandle;
     sinks.push_back(consoleSinkHandle);
 

@@ -9,8 +9,6 @@
 
 namespace {
 
-constexpr const char* kEllipsis = "\xe2\x80\xa6";
-
 std::string to_lower_ascii(std::string value) {
 	for (char& character : value) {
 		character = static_cast<char>(std::tolower(static_cast<unsigned char>(character)));
@@ -116,10 +114,10 @@ std::string package_table_type_badge(const std::string& packageType) {
 	if (normalized == "alias") {
 		return "alias";
 	}
-	if (normalized.size() <= 8) {
-		return normalized;
+	if (normalized == "security-provider" || normalized == "security") {
+		return "security";
 	}
-	return normalized.substr(0, 7) + kEllipsis;
+	return normalized;
 }
 
 std::string package_table_clean_description(const PackageInfo& item) {

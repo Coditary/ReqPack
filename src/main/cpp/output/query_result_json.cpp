@@ -1,6 +1,7 @@
 #include "output/query_result_json.h"
 
 #include "output/logger.h"
+#include "output/package_table_format.h"
 #include "output/run_result_json.h"
 
 #include <rqp/security/json_util.h>
@@ -71,7 +72,7 @@ std::string serialize_package_info_object(const PackageInfo& info) {
 	stream << '{';
 	bool firstField = true;
 	append_json_string_field(stream, "system", info.system, firstField);
-	append_json_string_field(stream, "name", info.name, firstField);
+	append_json_string_field(stream, "name", package_table_display_name(info.name), firstField);
 	append_json_string_field(stream, "packageId", info.packageId, firstField);
 	append_json_string_field(stream, "version", info.version, firstField);
 	append_json_string_field(stream, "latestVersion", info.latestVersion, firstField);
@@ -150,7 +151,9 @@ void emit_query_info_json(const Request& request, const PackageInfo& item, const
 	stream << "\"ok\":" << (success ? "true" : "false");
 	stream << ",\"dryRun\":false";
 	if (!success) {
-		stream << ",\"errorMessage\":\"No package info found\"";
+		const std::string packageName = request.packages.empty() ? normalized.name : request.packages.front();
+		const std::string system = request.system.empty() ? std::string {"rqp"} : request.system;
+		stream << ",\"errorMessage\":\"package '" << packageName << "' not found in '" << system << "'\"";
 	}
 	stream << ",\"info\":" << serialize_package_info_object(normalized);
 	stream << '}';

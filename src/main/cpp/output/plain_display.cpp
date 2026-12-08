@@ -300,6 +300,14 @@ std::string format_item_success_body(const std::string& itemId, const DisplayMod
 
 void write_session_summary(std::ostream& stream, const DisplayMode mode, const int succeeded, const int skipped,
                            const int failed, const double elapsedSeconds) {
+	if (mode == DisplayMode::SBOM) {
+		stream << '\n';
+		stream << "Exported " << succeeded << (succeeded == 1 ? " component" : " components");
+		if (elapsedSeconds >= 0.0) {
+			stream << " in " << std::fixed << std::setprecision(1) << elapsedSeconds << 's';
+		}
+		return;
+	}
 	const char* verb = "updated";
 	switch (mode) {
 		case DisplayMode::INSTALL:
@@ -531,7 +539,8 @@ std::optional<std::string> session_summary_text(const DisplayMode mode,
             break;
     }
 
-    if (itemCount == 1 && success && failed == 0 && skipped == 0 && succeeded <= 1) {
+    if (mode != DisplayMode::SBOM && itemCount == 1 && success && failed == 0
+        && skipped == 0 && succeeded <= 1) {
         return std::nullopt;
     }
 

@@ -324,7 +324,6 @@ void PlainDisplay::renderWrappedPackageTable() const {
 
     shrinkToFitTerminal();
 
-    out() << '\n';
     for (size_t i = 0; i < tableHeaders.size(); ++i) {
         if (i + 1 == tableHeaders.size()) {
             out() << decorateHeader(plain_display_internal::truncate_end(tableHeaders[i], widths[i]));
@@ -428,7 +427,7 @@ void PlainDisplay::renderPlatformPackageTable() const {
             width = std::min(width, static_cast<size_t>(24));
         }
         if (tableHeaders[columnIndex] == "Type") {
-            width = std::min(width, static_cast<size_t>(10));
+            width = std::max(width, uppercaseHeader(tableHeaders[columnIndex]).size());
         }
         if (tableHeaders[columnIndex] == "Platform") {
             width = std::min(width, static_cast<size_t>(16));
@@ -475,7 +474,6 @@ void PlainDisplay::renderPlatformPackageTable() const {
         out() << std::string(padding, ' ');
     };
 
-    out() << '\n';
     for (size_t columnIndex = 0; columnIndex < columnCount; ++columnIndex) {
         write_plain_cell(uppercaseHeader(tableHeaders[columnIndex]), widths[columnIndex],
             [this](const std::string& value) { return decorateHeader(value); });
@@ -504,7 +502,6 @@ void PlainDisplay::renderPlatformPackageTable() const {
         }
         out() << '\n';
     }
-    out() << '\n';
     out().flush();
 }
 
@@ -592,9 +589,14 @@ void PlainDisplay::onTableEnd() {
         fieldValueTable = false;
         return;
     }
-    out() << '\n';
+    const auto uppercaseHeader = [](std::string text) {
+        for (char& character : text) {
+            character = static_cast<char>(std::toupper(static_cast<unsigned char>(character)));
+        }
+        return text;
+    };
     for (size_t i = 0; i < tableHeaders.size(); ++i) {
-        out() << decorateHeader(plain_display_internal::pad_right(tableHeaders[i], colWidths[i]));
+        out() << decorateHeader(plain_display_internal::pad_right(uppercaseHeader(tableHeaders[i]), colWidths[i]));
         if (i + 1 < tableHeaders.size()) {
             out() << "  ";
         }
@@ -610,7 +612,6 @@ void PlainDisplay::onTableEnd() {
         }
         out() << '\n';
     }
-    out() << '\n';
     out().flush();
     tableHeaders.clear();
     tableRows.clear();
