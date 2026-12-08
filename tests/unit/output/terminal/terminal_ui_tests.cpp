@@ -65,6 +65,25 @@ TEST_CASE("complete_item prints outcome line only once", "[unit][terminal]") {
 	CHECK(rendered.find(marker, first + marker.size()) == std::string::npos);
 }
 
+TEST_CASE("redraw replaces the previous frame instead of drifting down", "[unit][terminal]") {
+	std::ostringstream stream;
+	reqpack::terminal::LiveProgressController controller(
+	    stream,
+	    [](const std::string& itemId, const DisplayItemStatus&, const std::string_view, const reqpack::terminal::LiveProgressLineStyle&) {
+		    return itemId;
+	    });
+	controller.begin_session("");
+	controller.seed_items({"rqp:wuji-ai", "rqp:tempify"});
+	const std::string first = stream.str();
+	const auto firstNewlines = std::count(first.begin(), first.end(), '\n');
+	REQUIRE(firstNewlines == 3);
+	controller.skip_item("rqp:wuji-ai", "  skipped wuji-ai");
+	const std::string rendered = stream.str();
+	CHECK(rendered.find("\x1b[3A\r\x1b[J") != std::string::npos);
+	CHECK(rendered.find("skipped wuji-ai") != std::string::npos);
+	CHECK(rendered.find("rqp:tempify") != std::string::npos);
+}
+
 TEST_CASE("render throttle limits update rate", "[unit][terminal]") {
 	using Clock = std::chrono::steady_clock;
 	Clock::time_point last{};

@@ -105,7 +105,7 @@ std::string LiveDisplay::format_live_progress_line(const std::string& itemId,
 	const reqpack::terminal::ProgressPhase phase = reqpack::terminal::classify_progress_step(status.step);
 	const bool transfer = phase == reqpack::terminal::ProgressPhase::TRANSFER &&
 	                      plain_display_internal::progress_has_byte_transfer(status.metrics);
-	if (status.state == DisplayItemState::PENDING || (!transfer && (status.step.empty() || status.step == "starting"))) {
+	if (status.state == DisplayItemState::PENDING) {
 		return package_row_prefix(decorateMessage(plain_display_internal::kPendingMark), name, backend) +
 		       "  " + decorateMessage("waiting...");
 	}
@@ -190,6 +190,8 @@ void LiveDisplay::onSessionBegin(const DisplayMode mode, const std::vector<std::
 	sessionItems_ = items;
 	sessionStarted_ = std::chrono::steady_clock::now();
 	itemStarted_.clear();
+	lastFailureDetail_.clear();
+	shownHints_.clear();
 	setSessionContext(mode, items);
 	if (use_live_ui() && use_live_progress_for(mode)) {
 		const bool transaction = mode == DisplayMode::INSTALL || mode == DisplayMode::REMOVE || mode == DisplayMode::UPDATE ||
@@ -205,6 +207,12 @@ void LiveDisplay::onSessionBegin(const DisplayMode mode, const std::vector<std::
 
 void LiveDisplay::onSessionEnd(const bool success, const int succeeded, const int skipped, const int failed) {
 	if (use_animated_session_progress()) {
+		if (failed > 0) {
+			const std::string reason = lastFailureDetail_.empty() ? std::string("failed") : lastFailureDetail_;
+			for (const std::string& itemId : live_->unresolved_item_ids()) {
+				onItemFailure(itemId, reason);
+			}
+		}
 		const std::string summary = format_session_summary(success, succeeded, skipped, failed);
 		live_->end_session(success, succeeded, skipped, failed, summary);
 		return;
@@ -291,44 +299,65 @@ void LiveDisplay::onItemFailure(const std::string& itemId, const std::string& re
 	}
 	if (use_animated_session_progress()) {
 		const auto [backend, name] = plain_display_internal::split_display_item(itemId);
-		const std::size_t newline = effectiveReason.find('\n');
-		const std::string headline = newline == std::string::npos ? effectiveReason : effectiveReason.substr(0, newline);
-		const std::string detail = newline == std::string::npos ? std::string{} : effectiveReason.substr(newline + 1);
+		std::string detailBody = effectiveReason;
+		if (detailBody.rfind("failed: ", 0) == 0) {
+			detailBody = detailBody.substr(8);
+		}
+		if (detailBody.empty() || detailBody == "failed" ||
+		    plain_display_internal::is_generic_plugin_failure_summary(detailBody)) {
+			detailBody = lastFailureDetail_.empty() ? std::string("command failed") : lastFailureDetail_;
+		}
 		std::ostringstream line;
 		line << package_row_prefix(decorateFailureMarker(plain_display_internal::kErrorMark), name, backend) << "  "
 		     << decorateFailureMarker("failed");
-		std::string detailBody = detail;
-		if (!headline.empty() && headline != "failed") {
-			if (headline.size() <= 24) {
-				line << ' ' << decorateFailureHint("(" + headline + ")");
-			} else {
-				detailBody = detailBody.empty() ? headline : headline + "\n" + detailBody;
+		std::istringstream extra(detailBody);
+		std::string extraLine;
+		int shown = 0;
+		while (shown < 3 && std::getline(extra, extraLine)) {
+			if (extraLine.empty()) {
+				continue;
 			}
+			line << '\n' << plain_display_internal::kIndent << plain_display_internal::kIndent << "│ "
+			     << decorateFailureHint(extraLine);
+			++shown;
 		}
-		if (!detailBody.empty()) {
-			std::istringstream extra(detailBody);
-			std::string extraLine;
-			while (std::getline(extra, extraLine)) {
-				if (extraLine.empty()) {
-					continue;
-				}
-				line << '\n' << plain_display_internal::kIndent << plain_display_internal::kIndent << "│ "
-				     << decorateFailureHint(extraLine);
-			}
+		if (shown == 0) {
+			line << '\n' << plain_display_internal::kIndent << plain_display_internal::kIndent << "│ "
+			     << decorateFailureHint("command failed");
 		}
-		live_->fail_item(itemId, line.str());
 		if (const std::optional<std::string> hint =
 		        plain_display_internal::failure_hint_for_reason(itemId, effectiveReason);
 		    hint.has_value()) {
-			live_->log_message(std::string(plain_display_internal::kIndent) + plain_display_internal::kIndent
-			                   + decorateFailureHint("hint: " + hint.value()));
+			if (shownHints_.insert(*hint).second) {
+				line << '\n' << plain_display_internal::kIndent << decorateFailureHint("hint: " + hint.value());
+			}
 		}
+		lastFailureDetail_ = detailBody;
+		live_->fail_item(itemId, line.str());
 		return;
 	}
 	writeItemFailureLines(itemId, effectiveReason);
 }
 
 void LiveDisplay::onMessage(const std::string& text, const std::string& source) {
+	if (use_animated_session_progress()) {
+		const std::string trimmed = plain_display_internal::trim_trailing_newlines(text);
+		const bool failure = trimmed.rfind("failed", 0) == 0 || trimmed.find("error:") != std::string::npos ||
+		                     trimmed.find("ERROR:") != std::string::npos;
+		if (failure && !trimmed.empty()) {
+			std::string detail = trimmed;
+			if (detail.rfind("failed: ", 0) == 0) {
+				detail = detail.substr(8);
+			} else if (detail == "failed") {
+				detail = "failed";
+			}
+			lastFailureDetail_ = detail;
+			for (const std::string& itemId : live_->unresolved_item_ids()) {
+				onItemFailure(itemId, detail);
+			}
+		}
+		return;
+	}
 	if (use_live_ui()) {
 		live_->log_message(format_log_branch(text, source));
 		return;

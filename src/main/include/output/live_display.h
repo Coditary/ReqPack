@@ -8,6 +8,7 @@
 #include <optional>
 #include <string_view>
 #include <unordered_map>
+#include <unordered_set>
 
 // ─────────────────────────────────────────────────────────────────────────────
 // LiveDisplay — TTY progress UI with in-place rendering (indicators cursor API).
@@ -60,6 +61,8 @@ private:
 	std::vector<std::string> sessionItems_;
 	std::chrono::steady_clock::time_point sessionStarted_{};
 	std::unordered_map<std::string, std::chrono::steady_clock::time_point> itemStarted_;
+	std::string lastFailureDetail_;
+	std::unordered_set<std::string> shownHints_;
 
 	std::size_t name_column_width(const std::string& backend) const;
 	std::string package_row_prefix(const std::string& marker, const std::string& name, const std::string& backend) const;

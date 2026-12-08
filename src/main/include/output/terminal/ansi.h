@@ -18,8 +18,11 @@ inline constexpr const char* kBrightBlack = "\x1b[90m";
 void write_erase_line(std::ostream& stream);
 void write_carriage_return_erase(std::ostream& stream);
 
-/// Move the cursor up `lines` rows (no-op when lines <= 0).
+/// Move the cursor up `lines` rows and back to column 0 (no-op when lines <= 0).
 void move_cursor_up(std::ostream& stream, int lines);
+
+/// Erase every row from the cursor through the bottom of the screen.
+void write_clear_below(std::ostream& stream);
 
 /// OSC-8 hyperlink (no-op when url or label is empty, or hyperlinks are disabled).
 std::string osc8_hyperlink(const std::string& url, const std::string& label, bool enableHyperlinks);

@@ -123,6 +123,9 @@ void Logger::routeToDisplay(const OutputEvent& event) {
         activeDisplayMode_.store(static_cast<int>(DisplayMode::IDLE), std::memory_order_release);
     }
     if (event.action == OutputAction::DIAGNOSTIC) {
+        if (quietTransactionTranscript()) {
+            return;
+        }
         emit_message_lines(activeDisplay, logger_diagnostic_text(context, false), context.source);
         return;
     }

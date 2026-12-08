@@ -66,22 +66,13 @@ void LiveProgressController::write_inplace_line(const std::string& text, const b
 }
 
 void LiveProgressController::clear_active_progress_rows() {
-	if (!progressStarted_ || activeProgressLines_ <= 0) {
-		return;
-	}
-	if (activeProgressLines_ == 1) {
-		write_carriage_return_erase(stream_);
-		stream_ << kEraseLine;
+	if (activeProgressLines_ <= 0) {
 		return;
 	}
 	move_cursor_up(stream_, activeProgressLines_);
-	for (int i = 0; i < activeProgressLines_; ++i) {
-		write_carriage_return_erase(stream_);
-		stream_ << kEraseLine;
-		if (i + 1 < activeProgressLines_) {
-			stream_ << '\n';
-		}
-	}
+	write_clear_below(stream_);
+	activeProgressLines_ = 0;
+	progressStarted_ = false;
 }
 
 void LiveProgressController::end_session(const bool /*success*/,
@@ -249,7 +240,7 @@ void LiveProgressController::redraw_progress(const bool /*force*/) {
 		return;
 	}
 
-	std::vector<std::string> lines;
+	std::string frame;
 	std::string previousBackend;
 	bool wroteGroup = false;
 	for (const std::string& id : order_) {
@@ -258,10 +249,11 @@ void LiveProgressController::redraw_progress(const bool /*force*/) {
 		(void)name;
 		if (backend != previousBackend) {
 			if (wroteGroup) {
-				lines.emplace_back();
+				frame.push_back('\n');
 			}
 			if (!backend.empty()) {
-				lines.push_back(formatHeader_ ? formatHeader_(backend) : backend);
+				frame += formatHeader_ ? formatHeader_(backend) : backend;
+				frame.push_back('\n');
 			}
 			previousBackend = backend;
 			wroteGroup = true;
@@ -269,28 +261,45 @@ void LiveProgressController::redraw_progress(const bool /*force*/) {
 		if (!runtime.frozenLine.empty()) {
 			std::istringstream frozen(runtime.frozenLine);
 			std::string frozenLine;
+			bool anyFrozenLine = false;
 			while (std::getline(frozen, frozenLine)) {
-				lines.push_back(frozenLine);
+				frame += frozenLine;
+				frame.push_back('\n');
+				anyFrozenLine = true;
+			}
+			if (!anyFrozenLine) {
+				frame.push_back('\n');
 			}
 			continue;
 		}
 		const std::string_view spinner = braille_spinner_frame(spinnerGeneration_ + runtime.spinnerTick);
-		lines.push_back(formatLine_(id, runtime.status, spinner, style_));
+		frame += formatLine_(id, runtime.status, spinner, style_);
+		frame.push_back('\n');
 	}
-	if (lines.empty()) {
+	if (frame.empty()) {
 		return;
 	}
 
-	if (progressStarted_ && activeProgressLines_ > 0) {
+	if (activeProgressLines_ > 0) {
 		move_cursor_up(stream_, activeProgressLines_);
+		write_clear_below(stream_);
 	}
-	for (const std::string& line : lines) {
-		write_carriage_return_erase(stream_);
-		stream_ << line << kEraseLine << '\n';
-	}
-	activeProgressLines_ = static_cast<int>(lines.size());
-	progressStarted_ = true;
+	stream_ << frame;
+	activeProgressLines_ = static_cast<int>(std::count(frame.begin(), frame.end(), '\n'));
+	progressStarted_ = activeProgressLines_ > 0;
 	stream_.flush();
+}
+
+std::vector<std::string> LiveProgressController::unresolved_item_ids() const {
+	std::vector<std::string> ids;
+	for (const std::string& id : order_) {
+		const ItemRuntime& runtime = items_.at(id);
+		if (runtime.frozenLine.empty() &&
+		    (runtime.status.state == DisplayItemState::PENDING || runtime.status.state == DisplayItemState::RUNNING)) {
+			ids.push_back(id);
+		}
+	}
+	return ids;
 }
 
 void LiveProgressController::complete_item(const std::string& itemId, const bool /*success*/, const std::string& markerLine) {
@@ -371,23 +380,15 @@ void LiveProgressController::log_message(const std::string& line) {
 	}
 	{
 		std::lock_guard<std::mutex> lock(mutex_);
-		if (progressStarted_ && activeProgressLines_ > 0) {
-			if (activeProgressLines_ == 1) {
-				write_inplace_line(std::string{}, true);
-			} else {
-				clear_active_progress_rows();
-				stream_ << '\n';
-			}
-		}
+		clear_active_progress_rows();
 	}
 	stream_ << line << '\n';
 	{
 		std::lock_guard<std::mutex> lock(mutex_);
-		if (running_item_ids().empty()) {
+		if (order_.empty()) {
+			stream_.flush();
 			return;
 		}
-		progressStarted_ = false;
-		activeProgressLines_ = 0;
 		redraw_progress(true);
 	}
 }

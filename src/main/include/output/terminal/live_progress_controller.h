@@ -42,6 +42,8 @@ public:
 	void complete_item(const std::string& itemId, bool success, const std::string& markerLine);
 	void skip_item(const std::string& itemId, const std::string& line);
 	void fail_item(const std::string& itemId, const std::string& line);
+	/// Items still pending or running, in display order.
+	std::vector<std::string> unresolved_item_ids() const;
 
 	void log_message(const std::string& line);
 	/// Clear in-place progress and restore cursor before full-width static output.

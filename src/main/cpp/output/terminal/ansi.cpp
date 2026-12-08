@@ -14,7 +14,11 @@ void move_cursor_up(std::ostream& stream, int lines) {
 	if (lines <= 0) {
 		return;
 	}
-	stream << "\x1b[" << lines << 'A';
+	stream << "\x1b[" << lines << "A\r";
+}
+
+void write_clear_below(std::ostream& stream) {
+	stream << "\x1b[J";
 }
 
 std::string osc8_hyperlink(const std::string& url, const std::string& label, const bool enableHyperlinks) {
