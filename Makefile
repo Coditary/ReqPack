@@ -42,6 +42,10 @@ help:
 	@echo "  make uninstall    Remove beta install (rqp-beta + opt/beta-bin; not release symlink)"
 	@echo "  make run          Run ./build/rqp (pass ARGS='...')"
 	@echo "  make test         Run ctest"
+	@echo "  make test-unit    CLI unit tests (cli::unit::)"
+	@echo "  make test-smoke   Same as test-unit (CLI has no integration:: prefix)"
+	@echo "  make test-coverage  CLI unit tests + gcovr summary"
+	@echo "  make profile-tests  Profile reqpack_cli_unit_tests (perf or gprof)"
 	@echo "  make test-ci      Run .github/workflows/tests.yml subset via nektos/act"
 	@echo "  make system-tests       Hermetic mock-plugin scenarios (Podman)"
 	@echo "  make system-tests-install  install.sh on minimal containers (needs BUNDLE= or bookworm build)"
@@ -94,7 +98,7 @@ test-unit: all
 	@ctest --test-dir build --output-on-failure -R "^cli::unit::"
 
 test-smoke: all
-	@ctest --test-dir build --output-on-failure -R "^integration::"
+	@ctest --test-dir build --output-on-failure -R "^cli::unit::"
 
 system-tests:
 	@LOCAL_SYSTEM_TEST_BUILD_JOBS="$(LOCAL_SYSTEM_TEST_BUILD_JOBS)" bash scripts/run-all-local-system-tests.sh $(LOCAL_SYSTEM_TEST_SCENARIOS)
@@ -157,14 +161,14 @@ profile-tests: profile-build
 			echo "Full perf report: $(PROFILE_BUILD_DIR)/profile-data/$$binary.perf-report.txt"; \
 		done; \
 	elif command -v gprof >/dev/null 2>&1; then \
-		for run in $$(seq 1 $(PROFILE_GPROF_RUNS)); do \
-			cmake -E env GMON_OUT_PREFIX="$(CURDIR)/$(PROFILE_BUILD_DIR)/profile-data/core_unit_tests" "$(CURDIR)/$(PROFILE_BUILD_DIR)/core_unit_tests" > /dev/null || exit 1; \
-			cmake -E env GMON_OUT_PREFIX="$(CURDIR)/$(PROFILE_BUILD_DIR)/profile-data/exec_rules_unit_tests" "$(CURDIR)/$(PROFILE_BUILD_DIR)/exec_rules_unit_tests" > /dev/null || exit 1; \
+		for binary in $(PROFILE_TEST_BINARIES); do \
+			for run in $$(seq 1 $(PROFILE_GPROF_RUNS)); do \
+				cmake -E env GMON_OUT_PREFIX="$(CURDIR)/$(PROFILE_BUILD_DIR)/profile-data/$$binary" "$(CURDIR)/$(PROFILE_BUILD_DIR)/$$binary" > /dev/null || exit 1; \
+			done; \
+			gprof "$(CURDIR)/$(PROFILE_BUILD_DIR)/$$binary" "$(CURDIR)/$(PROFILE_BUILD_DIR)/profile-data/$$binary."* > "$(CURDIR)/$(PROFILE_BUILD_DIR)/profile-data/$$binary.gprof.txt"; \
+			$(PYTHON) tests/profile_summary.py gprof "$(PROFILE_BUILD_DIR)/profile-data/$$binary.gprof.txt"; \
+			echo "Full gprof report: $(PROFILE_BUILD_DIR)/profile-data/$$binary.gprof.txt"; \
 		done; \
-		gprof "$(CURDIR)/$(PROFILE_BUILD_DIR)/core_unit_tests" "$(CURDIR)/$(PROFILE_BUILD_DIR)/profile-data/core_unit_tests."* > "$(CURDIR)/$(PROFILE_BUILD_DIR)/profile-data/core_unit_tests.gprof.txt"; \
-		gprof "$(CURDIR)/$(PROFILE_BUILD_DIR)/exec_rules_unit_tests" "$(CURDIR)/$(PROFILE_BUILD_DIR)/profile-data/exec_rules_unit_tests."* > "$(CURDIR)/$(PROFILE_BUILD_DIR)/profile-data/exec_rules_unit_tests.gprof.txt"; \
-		$(PYTHON) tests/profile_summary.py gprof "$(PROFILE_BUILD_DIR)/profile-data/core_unit_tests.gprof.txt"; \
-		echo "Full gprof reports: $(PROFILE_BUILD_DIR)/profile-data/core_unit_tests.gprof.txt, $(PROFILE_BUILD_DIR)/profile-data/exec_rules_unit_tests.gprof.txt"; \
 	else \
 		echo "Neither perf nor gprof is available" >&2; \
 		exit 1; \

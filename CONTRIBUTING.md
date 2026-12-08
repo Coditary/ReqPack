@@ -79,7 +79,7 @@ What they do:
 
 - `make test`: full local test pass.
 - `make test-unit`: unit-only pass.
-- `make test-smoke`: integration-focused pass.
+- `make test-smoke`: same as `test-unit` (`cli::unit::`; this repo has no `integration::` prefix).
 - `make test-coverage`: build with coverage instrumentation, run tests, emit coverage summary.
 - `make profile-tests`: build with profiling flags and summarize hotspots.
 
@@ -88,12 +88,12 @@ What they do:
 Main places you will touch most:
 
 - `src/main/cpp/cli`: CLI parsing and command help text.
-- `src/main/cpp/core`: orchestration, registry, downloader, executor, audit, SBOM, remote, history.
-- `src/main/cpp/output`: terminal rendering and logger behavior.
-- `src/main/include`: interfaces and shared types.
-- `tests/unit`: narrow behavioral coverage.
-- `tests/integration`: cross-component behavior.
-- `plugins/`: built-in plugin wrappers and plugin-specific docs.
+- `src/main/cpp/output`: terminal rendering (`LiveDisplay` / Color / Plain) and logger behavior.
+- Domain code: sibling `ReqPack-Core/` (`src/platform`, `engine`, `ecosystem`, `workflows`).
+- `src/main/include`: CLI and display headers.
+- `tests/unit`: CLI unit tests (`cli::unit::`).
+- `tests/system`: hermetic and live container tests.
+- Sibling `reqpack-plugins/`: Lua wrappers (letter buckets).
 
 ## Guidelines For Core Changes
 

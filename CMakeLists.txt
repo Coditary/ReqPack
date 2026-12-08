@@ -449,6 +449,7 @@ set_target_properties(ReqPack PROPERTIES OUTPUT_NAME rqp)
 add_executable(reqpack_cli_unit_tests
     tests/cpp/test_main.cpp
     tests/unit/cli/cli_command_completion_tests.cpp
+    tests/unit/cli/workspace_plugin_directory_tests.cpp
     tests/unit/output/logger/format_tests.cpp
     tests/unit/output/package_table_format_tests.cpp
     tests/unit/output/package_info_format_tests.cpp

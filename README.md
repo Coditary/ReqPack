@@ -27,7 +27,8 @@ Examples in this README use `rqp`, because that is built binary name.
 rqp install apt curl git
 rqp install npm express
 rqp install apt:curl npm:express
-rqp update --all
+rqp update apt
+rqp plugin update --all
 rqp list apt
 rqp outdated
 rqp audit .
@@ -62,6 +63,8 @@ ReqPack core currently targets:
 - Linux and macOS.
 - CMake 3.15+.
 - C++20 compiler.
+- Rust (`rustc`) for reqpack-security-core CycloneDX FFI.
+- Go for the `trivydb-exporter` helper (configure-time `FATAL` if missing).
 - Lua 5.4 development files.
 - libffi (vendored cffi-lua is built and linked from source).
 - CLI11.
@@ -80,27 +83,21 @@ Self-update note:
 
 ## Source Layout
 
-ReqPack source is organized by runtime area first, then by domain where `core` code gets larger:
+This repository is the **CLI** (`rqp`). Domain logic lives in sibling **ReqPack-Core** (`src/{platform,engine,ecosystem,workflows}/`, headers `include/reqpack/`). OSV/validator logic lives in **reqpack-security-core**. Lua wrappers live in **reqpack-plugins**.
 
-- `src/main/cpp/main.cpp` for entrypoint and runtime mode selection
-- `src/main/cpp/cli` and `src/main/include/cli` for CLI parsing
-- `src/main/cpp/output` and `src/main/include/output` for display, logging, and command rendering
-- `src/main/cpp/plugins` and `src/main/include/plugins` for plugin bridge and native plugin interfaces
-- `src/main/cpp/core` and `src/main/include/core` for domain-oriented core logic
+In this repo:
 
-Inside `core`, files are grouped by domain so navigation is direct:
+- `src/main/cpp/main.cpp` and `main_*.cpp` for entrypoint, dispatch, live tests, self-update
+- `src/main/cpp/cli` and `src/main/include/cli` for CLI parsing and help
+- `src/main/cpp/output` and `src/main/include/output` for `IDisplay`, `LiveDisplay`, logging
 
-- `config`, `host`, `manifest`, `archive`, `download`
-- `planning`, `execution`, `registry`, `packages`, `state`
-- `security`, `export`, `remote`, `history`, `plugins`, `common`
+Examples in Core / security-core:
 
-Examples:
-
-- `src/main/include/core/registry/registry.h`
-- `src/main/cpp/core/security/validator.cpp`
-- `src/main/cpp/core/remote/serve_remote.cpp`
-- `tests/unit/core/security/*`
-- `tests/integration/core/execution/*`
+- `ReqPack-Core/include/reqpack/registry.h` (and related public headers)
+- `reqpack-security-core/src/validator/validator.cpp`
+- `ReqPack-Core/src/workflows/remote/serve_remote.cpp`
+- `ReqPack-Core/tests/unit/`, `ReqPack-Core/tests/integration/`
+- `reqpack/tests/unit/` (`cli::unit::`)
 
 ## Installation
 
@@ -604,14 +601,9 @@ Binary link:
 Registry notes:
 
 - default registry remote: `https://github.com/Coditary/rqp-registry.git`
-- local workspace `plugins/` directory is auto-used when you run `rqp` from repo root and no custom plugin directory is configured
+- workspace plugin trees are auto-used when `rqp` still has the default plugin directory and no `--config` / `--plugin-dir`: `./plugins`, else `./reqpack-plugins`, else `../reqpack-plugins` (typical when the cwd is the CLI checkout next to the plugin repo)
 
-Bundled or checked-in plugin examples in this repository:
-
-- `plugins/dnf`
-- `plugins/maven`
-- `plugins/java`
-- `plugins/sys`
+Lua wrappers in the workspace use letter buckets, e.g. `reqpack-plugins/d/dnf`.
 
 ## Development Shortcuts
 
@@ -686,10 +678,10 @@ Relevant workflow files:
 
 ## Repository Layout
 
-- `src/main/cpp`: core implementation.
-- `src/main/include`: public and internal headers.
-- `plugins/`: built-in or locally checked-in plugins.
-- `tests/`: unit, integration, system, coverage, and profiling helpers.
+- `src/main/cpp`: CLI, dispatch, output.
+- `src/main/include`: CLI and display headers.
+- Sibling `reqpack-plugins/`: Lua wrappers (not vendored inside this CLI tree).
+- `tests/`: CLI unit tests (`cli::unit::`) and system/live helpers.
 - `.github/workflows/`: CI, coverage, and release automation.
 
 ## Contributing

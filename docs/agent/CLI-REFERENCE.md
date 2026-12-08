@@ -5,12 +5,12 @@
 | Bereich | Datei |
 | --- | --- |
 | Command-Liste & Hilfetexte | `reqpack/src/main/cpp/cli/cli_help_text.cpp` |
-| Token → Action | `ReqPack-Core/src/main/cpp/core/common/action_tokens.cpp` |
+| Token → Action | `ReqPack-Core/src/platform/common/action_tokens.cpp` |
 | Request-Parsing | `reqpack/src/main/cpp/cli/cli_parse_core.cpp` |
 | Manifest-/Target-Hilfen | `reqpack/src/main/cpp/cli/cli_parse_targets.cpp` |
 | Request-Flag-Normalisierung | `reqpack/src/main/cpp/cli/cli_parse_request_flags.cpp` |
 | Plugin-Cluster | `reqpack/src/main/cpp/cli/cli_plugin_commands.cpp` |
-| Globale Config-Flags | `ReqPack-Core/src/main/cpp/core/config/configuration_cli_overrides.cpp` |
+| Globale Config-Flags | `ReqPack-Core/src/platform/config/configuration_cli_overrides.cpp` |
 | Dispatch (Sonderpfade) | `reqpack/src/main/cpp/main_dispatch.cpp` |
 
 **Syntax-Grundform:**
@@ -52,6 +52,7 @@ rqp
 ├── self-update                     → rqp-Binary-Release (empfohlen)
 ├── ensure                          → Alias für plugin ensure
 ├── test-plugin                     → Alias für plugin test
+├── live                            → Distro-Container-Integrationstests
 │
 ├── host refresh                    → Host-Metadaten-Cache
 ├── serve --stdin | --remote        → Batch / TCP-Server
@@ -60,7 +61,7 @@ rqp
 └── [<globale Security-/Log-Flags>] → überall mitschreibbar
 ```
 
-**Keine CLI11-Subcommands:** Erstes Action-Token = Command. `host`, `remote`, `serve`, `security`, `self-update`, `plugin …`, `version`, `test-plugin` haben Sonderpfade in `main_dispatch.cpp` bzw. frühe Parser.
+**Keine CLI11-Subcommands:** Erstes Action-Token = Command. `host`, `remote`, `serve`, `security`, `self-update`, `plugin …`, `live`, `version`, `test-plugin` haben Sonderpfade in `main_dispatch.cpp` bzw. frühe Parser.
 
 ---
 
@@ -85,6 +86,7 @@ rqp
 | `security status` | — | `run_security_status` |
 | `security doctor` | `audit --doctor` | wie status |
 | `snapshot` / `pack` | — | Export / Pack flow |
+| `live` | — | Distro-Container-Tests (`main_live.cpp`) |
 
 ---
 
@@ -112,7 +114,7 @@ Gilt für: **install, remove, update, list, outdated, info, audit, sbom** (`uses
 | `rqp update <sys> --all` / `-a` | Explizit alle Pakete |
 | `rqp update --plugins [sys]` | Wrapper-Refresh (legacy unter `update`) |
 | `rqp plugin update [sys]` | Wrapper-Refresh |
-| `rqp update --all` (ohne sys) | Alle Plugin-Wrapper |
+| `rqp update --all` (ohne sys) | **Alle Plugin-Wrapper** (nicht Pakete) |
 | `rqp update sys <tool>` | PM-Binary via sys-Schicht |
 
 ---
@@ -126,7 +128,7 @@ Siehe `rqp --help-all` und `configuration_cli_overrides.cpp`.
 | `-n` | `--dry-run` | Dry-run |
 | `-y` | `--yes`, `--non-interactive` | Keine Prompts |
 | `-c` | `--config` | Config-Pfad |
-| `-j max` / `-j 0` | `--jobs-max` | Alle CPU-Threads |
+| `-j <n>` / `-j max` / `-j 0` | `--jobs`, `--jobs-max` | Parallelität; `max`/`0` = alle CPU-Threads |
 | | `--on-unsafe` | `prompt\|abort\|ignore` |
 | | `--on-unresolved` | `prompt\|abort\|ignore` |
 | | `--prompt-on-unsafe` / `--abort-on-unsafe` | Aliase |
@@ -143,7 +145,7 @@ Logging kompakt in Hilfe: `--[no-]log-console`, `--[no-]log-capture-display`, `-
 | `audit`, `sbom`, `snapshot`, `pack` | `-o` → output path, `-f` → `force` |
 | `pack` (Metadaten) | `--pack-*` → `Request.packMetadata`; Env `REQPACK_PACK_*` füllt fehlende Felder beim Build |
 | `install`, `remove`, `update` | `-n` → `dry-run` in Request.flags (+ global) |
-| `search`, `list`, `outdated` | `--show-arch` (statt `-v` für Arch-Spalte), `--wide`, `--no-wrap`; `list` zusätzlich `--group` |
+| `search`, `list`, `outdated` | `--arch` (Filter), `--all-arch`/`--show-arch` (Platform-Spalte), `--wide`, `--no-wrap`; `list` zusätzlich `--group`; `search` `-i`/`--interactive` |
 
 ---
 

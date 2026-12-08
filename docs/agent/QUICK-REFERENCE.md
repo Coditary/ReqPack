@@ -7,9 +7,11 @@ Full detail: [AGENT.md](../../AGENT.md).
 | Dir | What |
 | --- | --- |
 | `reqpack/` | `rqp` binary, CLI, `output/*` (IDisplay) |
-| `ReqPack-Core/` | orchestrator, planner, executor, registry, lua bridge, security bridge, audit/sbom export |
+| `ReqPack-Core/` | orchestrator, planner, executor, registry, lua bridge, security bridge, audit/sbom export (`src/{platform,engine,ecosystem,workflows}/`) |
 | `ReqPack-Core.wiki/` | Core library wiki (English) |
 | `reqpack-security-core/` | OSV, validator, vulnerability DB/sync, security gateway (`rqp/security/*`) |
+| `reqpack-security-ui/` | `rqps` CLI + `rqps-ui` HTTP JSON |
+| `reqpack-plugins/` | Lua wrappers, letter buckets (`d/dnf`, …) |
 | `ReqPack.wiki/` | user + architecture wiki |
 
 Dependency: `reqpack` → `ReqPack-Core` → `reqpack-security-core` (sibling path auto-detected by CMake).
@@ -18,7 +20,7 @@ Dependency: `reqpack` → `ReqPack-Core` → `reqpack-security-core` (sibling pa
 
 - Max depth: **4**
 - No cycles, no self-target, not both `packages` and `localPath`
-- File: `ReqPack-Core/src/main/cpp/core/planning/request_resolution.cpp`
+- File: `ReqPack-Core/src/engine/resolution/request_resolution.cpp`
 
 ## Transaction run states
 
@@ -40,7 +42,7 @@ Dependency: `reqpack` → `ReqPack-Core` → `reqpack-security-core` (sibling pa
 
 ## UI
 
-Terminal only: `ColorDisplay` / `PlainDisplay`; JSON mode disables display.
+Terminal: `LiveDisplay` (TTY) / `ColorDisplay` / `PlainDisplay`; JSON mode disables display. Security HTTP UI is `reqpack-security-ui`, not `IDisplay`.
 
 ## CLI
 

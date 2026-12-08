@@ -8,7 +8,8 @@
 #include <reqpack/windows_macro_guards.h>
 
 // ─────────────────────────────────────────────────────────────────────────────
-// DisplayMode — mirrors ActionType but lives in output layer, no boost dep.
+// DisplayMode — session banner for the CLI. Overlaps ActionType but omits
+// AUDIT/HOST and commands without a display session (live, security, plugin, …).
 // ─────────────────────────────────────────────────────────────────────────────
 enum class DisplayMode {
 	IDLE,
@@ -62,10 +63,10 @@ struct PackageTableDisplayContext {
 //
 // Lifecycle contract:
 //   onSessionBegin  → [onItemBegin → onItemProgress* → onItemStep* →
-//                      onItemSuccess | onItemFailure]*
+//                      onItemSuccess | onItemSkipped | onItemFailure]*
 //                   → onSessionEnd
 //
-// Table contract (for LIST / SEARCH):
+// Table contract (for LIST / SEARCH / OUTDATED):
 //   onTableBegin → onTableRow* → onTableEnd
 //
 // Implementations receive all calls on the Logger worker thread; they must

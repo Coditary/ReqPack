@@ -3,6 +3,7 @@
 #include "main_live.h"
 
 #include "cli/cli.h"
+#include "cli/workspace_plugin_directory.h"
 #include "main_diagnostics.h"
 #include <reqpack/config.h>
 #include <reqpack/security_bridge.h>
@@ -107,12 +108,13 @@ int main(int argc, char* argv[]) {
     }
     ReqPackConfig config = apply_config_overrides(fileConfig, configOverrides);
 
-    const std::filesystem::path workspacePluginDirectory = std::filesystem::current_path() / "plugins";
     if (!configOverrides.pluginDirectory.has_value() &&
         !configOverrides.configPath.has_value() &&
-        config.registry.pluginDirectory == defaults.registry.pluginDirectory &&
-        std::filesystem::exists(workspacePluginDirectory)) {
-        config.registry.pluginDirectory = workspacePluginDirectory.string();
+        config.registry.pluginDirectory == defaults.registry.pluginDirectory) {
+        if (const auto workspacePluginDirectory =
+                resolve_workspace_plugin_directory(std::filesystem::current_path())) {
+            config.registry.pluginDirectory = workspacePluginDirectory->string();
+        }
     }
 
     Logger& logger = Logger::instance();
