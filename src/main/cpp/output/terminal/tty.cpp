@@ -9,14 +9,13 @@ bool is_stdout_tty() {
 	return isatty(STDOUT_FILENO) != 0;
 }
 
+bool colors_enabled() {
+	const char* noColor = std::getenv("NO_COLOR");
+	return noColor == nullptr || noColor[0] == '\0';
+}
+
 bool use_animated_terminal_ui() {
-	if (!is_stdout_tty()) {
-		return false;
-	}
-	if (const char* noColor = std::getenv("NO_COLOR"); noColor != nullptr && noColor[0] != '\0') {
-		return false;
-	}
-	return true;
+	return is_stdout_tty();
 }
 
 }  // namespace reqpack::terminal

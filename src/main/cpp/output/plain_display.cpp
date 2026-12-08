@@ -299,7 +299,7 @@ std::string format_item_success_body(const std::string& itemId, const DisplayMod
 }
 
 void write_session_summary(std::ostream& stream, const DisplayMode mode, const int succeeded, const int skipped,
-                           const int failed) {
+                           const int failed, const double elapsedSeconds) {
 	const char* verb = "updated";
 	switch (mode) {
 		case DisplayMode::INSTALL:
@@ -311,13 +311,25 @@ void write_session_summary(std::ostream& stream, const DisplayMode mode, const i
 		default:
 			break;
 	}
-	stream << "Summary: " << succeeded << ' ' << verb;
+	stream << (failed > 0 ? "Failed" : "Done");
+	if (elapsedSeconds >= 0.0) {
+		stream << " in " << std::fixed << std::setprecision(1) << elapsedSeconds << 's';
+	}
+	stream << " · " << succeeded << ' ' << verb;
 	if (skipped > 0) {
 		stream << ", " << skipped << " skipped";
 	}
 	if (failed > 0) {
 		stream << ", " << failed << " failed";
 	}
+}
+
+std::pair<std::string, std::string> split_display_item(const std::string& itemId) {
+	const std::size_t separator = itemId.find(':');
+	if (separator == std::string::npos || separator == 0 || separator + 1 >= itemId.size()) {
+		return {std::string{}, itemId};
+	}
+	return {itemId.substr(0, separator), itemId.substr(separator + 1)};
 }
 
 bool progress_has_byte_transfer(const DisplayProgressMetrics& metrics) {
@@ -505,7 +517,9 @@ std::optional<std::string> session_summary_text(const DisplayMode mode,
                                                 const bool success,
                                                 const int succeeded,
                                                 const int skipped,
-                                                const int failed) {
+                                                const int failed,
+                                                const int itemCount,
+                                                const double elapsedSeconds) {
     switch (mode) {
         case DisplayMode::INFO:
             return std::nullopt;
@@ -517,9 +531,20 @@ std::optional<std::string> session_summary_text(const DisplayMode mode,
             break;
     }
 
+    if (itemCount == 1 && success && failed == 0 && skipped == 0 && succeeded <= 1) {
+        return std::nullopt;
+    }
+
     if (succeeded > 0 || skipped > 0 || failed > 0) {
         std::ostringstream stream;
-        write_session_summary(stream, mode, succeeded, skipped, failed);
+        write_session_summary(stream, mode, succeeded, skipped, failed, elapsedSeconds);
+        if (!success && failed == 0) {
+            std::string text = stream.str();
+            if (text.rfind("Done", 0) == 0) {
+                text.replace(0, 4, "Failed");
+            }
+            return text;
+        }
         return stream.str();
     }
     if (mode == DisplayMode::SEARCH || mode == DisplayMode::LIST) {

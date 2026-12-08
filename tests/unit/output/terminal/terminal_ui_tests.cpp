@@ -34,7 +34,7 @@ TEST_CASE("progress phase hides transfer metrics after extract", "[unit][termina
 	    reqpack::terminal::metrics_for_display_phase(metrics, reqpack::terminal::ProgressPhase::POST_TRANSFER);
 	CHECK_FALSE(trimmed.currentBytes.has_value());
 	CHECK_FALSE(trimmed.bytesPerSecond.has_value());
-	CHECK(trimmed.percent.value() == 82);
+	CHECK(trimmed.percent.value() == 100);
 }
 
 TEST_CASE("speed ema smooths noisy samples", "[unit][terminal]") {

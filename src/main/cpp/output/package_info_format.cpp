@@ -391,8 +391,8 @@ std::string render_description_block(const std::string& description, const Style
 
 std::string format_package_info(const PackageInfo& info) {
 	const Style style {
-	    .color = reqpack::terminal::use_animated_terminal_ui(),
-	    .hyperlinks = reqpack::terminal::use_animated_terminal_ui(),
+	    .color = reqpack::terminal::colors_enabled() && reqpack::terminal::is_stdout_tty(),
+	    .hyperlinks = reqpack::terminal::colors_enabled() && reqpack::terminal::is_stdout_tty(),
 	};
 
 	const size_t terminalWidth = std::max<size_t>(plain_display_internal::terminal_width(), 62);

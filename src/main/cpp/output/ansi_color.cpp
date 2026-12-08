@@ -1,5 +1,6 @@
 #include "output/ansi_color.h"
 
+#include <cstdlib>
 #include <sstream>
 
 namespace {
@@ -76,6 +77,9 @@ std::string ansi_reset(const std::string& spec) {
 }
 
 std::string ansi_wrap(const std::string& text, const std::string& spec) {
+	if (const char* noColor = std::getenv("NO_COLOR"); noColor != nullptr && noColor[0] != '\0') {
+		return text;
+	}
 	const std::string open = ansi_open(spec);
 	if (open.empty()) return text;
 	return open + text + "\033[0m";

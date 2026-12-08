@@ -55,7 +55,15 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(indicators)
 
-find_package(Lua REQUIRED)
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../ReqPack-Core/cmake/BundledLua.cmake")
+    include(${CMAKE_CURRENT_SOURCE_DIR}/../ReqPack-Core/cmake/BundledLua.cmake)
+else()
+    include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/BundledLua.cmake)
+endif()
+reqpack_use_bundled_lua()
+if(NOT REQPACK_USE_BUNDLED_LUA)
+    find_package(Lua REQUIRED)
+endif()
 find_package(CLI11 REQUIRED)
 find_package(CURL REQUIRED)
 find_package(Boost REQUIRED)
@@ -102,7 +110,7 @@ add_custom_command(
 add_custom_target(reqpack_trivy_helper ALL DEPENDS ${REQPACK_TRIVY_HELPER_PATH})
 
 set(REQPACK_LUA_LINK_LIBRARIES ${LUA_LIBRARIES})
-if(REQPACK_LINK_STATIC_LUA)
+if(REQPACK_LINK_STATIC_LUA AND NOT REQPACK_USE_BUNDLED_LUA)
     set(_reqpack_saved_library_suffixes ${CMAKE_FIND_LIBRARY_SUFFIXES})
     set(CMAKE_FIND_LIBRARY_SUFFIXES .a)
 
@@ -127,14 +135,19 @@ if(REQPACK_LINK_STATIC_LUA)
         set(REQPACK_LUA_LINK_LIBRARIES ${REQPACK_LUA_STATIC_LIBRARY})
         message(STATUS "Using static Lua library: ${REQPACK_LUA_STATIC_LIBRARY}")
     else()
-        message(WARNING "REQPACK_LINK_STATIC_LUA is ON, but no static Lua library was found. Falling back to ${LUA_LIBRARIES}")
+        message(FATAL_ERROR "REQPACK_LINK_STATIC_LUA is ON, but no static Lua library was found (looked for liblua5.4.a / liblua-5.4.a / liblua.a). Install the static archive or leave REQPACK_USE_BUNDLED_LUA=ON.")
     endif()
 endif()
 
 set(REQPACK_FMT_TARGET fmt::fmt)
-# Prefer the compiled library on Windows/MinGW: header-only pulls format-inl.h and
+# Header-only fmt is compiled into rqp. A shared libfmt.so.N is a distro SONAME
+# (the beta binary needed libfmt.so.11 and failed on Fedora).
+# Windows/MinGW keeps the compiled library: header-only pulls format-inl.h and
 # hits GCC 16 -Wtemplate-body failures around stdout/stderr in system packages.
-if(NOT WIN32 AND TARGET fmt::fmt-header-only)
+if(NOT WIN32)
+    if(NOT TARGET fmt::fmt-header-only)
+        message(FATAL_ERROR "fmt::fmt-header-only is required so rqp does not depend on libfmt.so. Install fmt development files that ship the header-only CMake target.")
+    endif()
     set(REQPACK_FMT_TARGET fmt::fmt-header-only)
 endif()
 
@@ -382,6 +395,7 @@ target_include_directories(reqpack_output
     PUBLIC
         src/main/include
         ${REQPACK_CORE_SOURCE_DIR}/include
+        ${REQPACK_CORE_SOURCE_DIR}/src
 )
 target_link_libraries(reqpack_output PUBLIC
     reqpack_security_core

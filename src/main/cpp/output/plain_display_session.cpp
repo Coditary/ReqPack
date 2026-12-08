@@ -67,7 +67,8 @@ void PlainDisplay::onSessionEnd(bool success, int succeeded, int skipped, int fa
     std::lock_guard<std::mutex> lock(mtx);
 
     const std::optional<std::string> summary =
-        plain_display_internal::session_summary_text(currentMode, success, succeeded, skipped, failed);
+        plain_display_internal::session_summary_text(currentMode, success, succeeded, skipped, failed,
+                                                    static_cast<int>(itemMap.size()));
     if (!summary.has_value()) {
         return;
     }

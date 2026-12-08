@@ -11,6 +11,7 @@
 #include <ostream>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 namespace reqpack::terminal {
 
@@ -29,7 +30,9 @@ public:
 
 	explicit LiveProgressController(std::ostream& stream, LineFormatter formatter);
 
+	void set_header_formatter(std::function<std::string(const std::string& backend)> formatter);
 	void begin_session(const std::string& bannerLine);
+	void seed_items(const std::vector<std::string>& itemIds);
 	void end_session(bool success, int succeeded, int skipped, int failed, const std::string& summaryLine);
 
 	void begin_item(const std::string& itemId, const std::string& label);
@@ -55,10 +58,13 @@ private:
 		std::size_t spinnerTick{0};
 		bool outcomePrinted{false};
 		std::string pendingOutcomeLine;
+		std::string frozenLine;
 	};
 
 	std::ostream& stream_;
 	LineFormatter formatLine_;
+	std::function<std::string(const std::string&)> formatHeader_;
+	std::vector<std::string> order_;
 	LiveProgressLineStyle style_;
 	std::mutex mutex_;
 	std::unordered_map<std::string, ItemRuntime> items_;

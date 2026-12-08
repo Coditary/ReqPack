@@ -8,6 +8,8 @@
 
 #include "output/logger.h"
 
+#include <chrono>
+#include <iomanip>
 #include <sstream>
 
 namespace {
@@ -18,10 +20,10 @@ bool has_measurable_progress(const DisplayProgressMetrics& metrics) {
 
 bool use_live_progress_for(DisplayMode mode) {
 	switch (mode) {
-		case DisplayMode::INSTALL:
-		case DisplayMode::REMOVE:
-		case DisplayMode::UPDATE:
-		case DisplayMode::ENSURE:
+		case DisplayMode::LIST:
+		case DisplayMode::SEARCH:
+		case DisplayMode::OUTDATED:
+		case DisplayMode::INFO:
 			return false;
 		default:
 			return true;
@@ -40,7 +42,44 @@ LiveDisplay::LiveDisplay() {
 		           const reqpack::terminal::LiveProgressLineStyle& /*style*/) {
 			    return format_live_progress_line(itemId, status, spinnerFrame);
 		    });
+		live_->set_header_formatter([this](const std::string& backend) { return decorateBackendHeader(backend); });
 	}
+}
+
+std::string LiveDisplay::decorateBackendHeader(const std::string& backend) const {
+	return backend;
+}
+
+std::string LiveDisplay::decoratePackageName(const std::string& name) const {
+	return name;
+}
+
+std::size_t LiveDisplay::name_column_width(const std::string& backend) const {
+	std::size_t width = 0;
+	for (const std::string& itemId : sessionItems_) {
+		const auto [itemBackend, name] = plain_display_internal::split_display_item(itemId);
+		if (itemBackend == backend) {
+			width = std::max(width, plain_display_internal::visual_length(name));
+		}
+	}
+	return width;
+}
+
+std::string LiveDisplay::package_row_prefix(const std::string& marker, const std::string& name, const std::string& backend) const {
+	std::ostringstream line;
+	line << plain_display_internal::kIndent << marker << ' ' << decoratePackageName(plain_display_internal::pad_right_visual(name, name_column_width(backend)));
+	return line.str();
+}
+
+std::string LiveDisplay::format_elapsed(const std::string& itemId) const {
+	const auto it = itemStarted_.find(itemId);
+	if (it == itemStarted_.end()) {
+		return {};
+	}
+	const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - it->second).count();
+	std::ostringstream stream;
+	stream << std::fixed << std::setprecision(1) << seconds << 's';
+	return stream.str();
 }
 
 bool LiveDisplay::use_live_ui() const {
@@ -62,22 +101,35 @@ std::string LiveDisplay::format_session_banner(const DisplayMode mode, const std
 std::string LiveDisplay::format_live_progress_line(const std::string& itemId,
                                                    const DisplayItemStatus& status,
                                                    const std::string_view spinnerFrame) const {
+	const auto [backend, name] = plain_display_internal::split_display_item(itemId);
 	const reqpack::terminal::ProgressPhase phase = reqpack::terminal::classify_progress_step(status.step);
-	const DisplayProgressMetrics metrics =
-	    reqpack::terminal::metrics_for_display_phase(status.metrics, phase);
-	const bool measurable = has_measurable_progress(status.metrics);
-	const int percent = measurable ? resolve_progress_percent(metrics).value_or(0) : 0;
-	const double ratio = measurable ? static_cast<double>(percent) / 100.0 : 0.0;
+	const bool transfer = phase == reqpack::terminal::ProgressPhase::TRANSFER &&
+	                      plain_display_internal::progress_has_byte_transfer(status.metrics);
+	if (status.state == DisplayItemState::PENDING || (!transfer && (status.step.empty() || status.step == "starting"))) {
+		return package_row_prefix(decorateMessage(plain_display_internal::kPendingMark), name, backend) +
+		       "  " + decorateMessage("waiting...");
+	}
 
 	std::ostringstream line;
-	line << plain_display_internal::kIndent << decorateSpinnerFrame(spinnerFrame) << ' ' << itemId << ' ';
-	if (measurable) {
-		line << reqpack::terminal::render_fractional_block_bar(ratio, PlainDisplay::BAR_WIDTH) << ' '
-		     << reqpack::terminal::format_progress_tail(metrics, phase);
+	line << package_row_prefix(decorateSpinnerFrame(spinnerFrame), name, backend) << "  ";
+	if (transfer) {
+		const DisplayProgressMetrics metrics = reqpack::terminal::metrics_for_display_phase(status.metrics, phase);
+		const int percent = resolve_progress_percent(metrics).value_or(0);
+		line << reqpack::terminal::render_fractional_block_bar(static_cast<double>(percent) / 100.0, PlainDisplay::BAR_WIDTH)
+		     << ' ' << decorateStep(reqpack::terminal::format_progress_tail(metrics, phase));
+		return line.str();
 	}
-	if (!status.step.empty()) {
-		line << "  " << decorateStep(status.step);
+
+	std::string label = "installing...";
+	if (phase == reqpack::terminal::ProgressPhase::POST_TRANSFER) {
+		const std::string step = status.step;
+		if (step.find("extract") != std::string::npos || step.find("unpack") != std::string::npos) {
+			label = "extracting...";
+		}
+	} else if (!status.step.empty() && status.step != "starting") {
+		label = status.step;
 	}
+	line << decorateStep(label);
 	return line.str();
 }
 
@@ -85,8 +137,11 @@ std::string LiveDisplay::format_session_summary(const bool success,
                                                 const int succeeded,
                                                 const int skipped,
                                                 const int failed) const {
-	const std::optional<std::string> summary =
-	    plain_display_internal::session_summary_text(sessionMode_, success, succeeded, skipped, failed);
+	const double elapsed = sessionStarted_.time_since_epoch().count() == 0
+	                           ? -1.0
+	                           : std::chrono::duration<double>(std::chrono::steady_clock::now() - sessionStarted_).count();
+	const std::optional<std::string> summary = plain_display_internal::session_summary_text(
+	    sessionMode_, success, succeeded, skipped, failed, static_cast<int>(sessionItems_.size()), elapsed);
 	if (!summary.has_value()) {
 		return {};
 	}
@@ -133,11 +188,15 @@ std::string LiveDisplay::format_item_step_line(const std::string& itemId, const 
 void LiveDisplay::onSessionBegin(const DisplayMode mode, const std::vector<std::string>& items) {
 	sessionMode_ = mode;
 	sessionItems_ = items;
+	sessionStarted_ = std::chrono::steady_clock::now();
+	itemStarted_.clear();
 	setSessionContext(mode, items);
 	if (use_live_ui() && use_live_progress_for(mode)) {
-		if (mode != DisplayMode::LIST && mode != DisplayMode::SEARCH && mode != DisplayMode::OUTDATED
-		    && mode != DisplayMode::INFO) {
-			live_->begin_session(decorateActionBanner(format_session_banner(mode, items)));
+		const bool transaction = mode == DisplayMode::INSTALL || mode == DisplayMode::REMOVE || mode == DisplayMode::UPDATE ||
+		                         mode == DisplayMode::ENSURE;
+		live_->begin_session(transaction ? std::string{} : decorateActionBanner(format_session_banner(mode, items)));
+		if (transaction) {
+			live_->seed_items(items);
 		}
 		return;
 	}
@@ -156,6 +215,7 @@ void LiveDisplay::onSessionEnd(const bool success, const int succeeded, const in
 void LiveDisplay::onItemBegin(const std::string& itemId, const std::string& label) {
 	if (use_animated_session_progress()) {
 		trackItemBegin(itemId, label);
+		itemStarted_[itemId] = std::chrono::steady_clock::now();
 		live_->begin_item(itemId, label);
 		return;
 	}
@@ -175,16 +235,8 @@ void LiveDisplay::onItemProgress(const std::string& itemId, const DisplayProgres
 }
 
 void LiveDisplay::onItemStep(const std::string& itemId, const std::string& step) {
-	const DisplayProgressMetrics metrics = trackItemStep(itemId, step);
 	if (use_animated_session_progress()) {
-		live_->note_step(itemId, step);
-		if (!has_measurable_progress(metrics)) {
-			if (Logger::instance().quietTransactionTranscript()) {
-				return;
-			}
-			live_->log_message(format_item_step_line(itemId, step));
-			return;
-		}
+		trackItemStep(itemId, step);
 		live_->set_step(itemId, step, true);
 		return;
 	}
@@ -196,14 +248,18 @@ void LiveDisplay::onItemSuccess(const std::string& itemId, const std::string& ve
 		if (!tryMarkItemSuccess(itemId)) {
 			return;
 		}
+		const auto [backend, name] = plain_display_internal::split_display_item(itemId);
 		std::ostringstream body;
-		body << itemId;
+		body << package_row_prefix(decorateSuccessMarker(plain_display_internal::kSuccessMark), name, backend);
 		if (!version.empty()) {
-			body << ' ' << decorateSuccessVersion('(' + version + ')');
+			body << "  " << decorateSuccessVersion(version);
 		}
-		body << ' ' << plain_display_internal::item_outcome_phrase(sessionMode_);
-		const std::string marker = format_item_outcome_line(itemId, decorateSuccessMarker(body.str()));
-		live_->complete_item(itemId, true, marker);
+		const std::string elapsed = format_elapsed(itemId);
+		if (!elapsed.empty()) {
+			body << "  " << decorateSuccessVersion(elapsed);
+		}
+		body << "  " << decorateSuccessVersion(plain_display_internal::item_outcome_phrase(sessionMode_));
+		live_->complete_item(itemId, true, body.str());
 		return;
 	}
 	PlainDisplay::onItemSuccess(itemId, version);
@@ -211,18 +267,17 @@ void LiveDisplay::onItemSuccess(const std::string& itemId, const std::string& ve
 
 void LiveDisplay::onItemSkipped(const std::string& itemId, const std::string& reason) {
 	if (use_animated_session_progress()) {
-		std::ostringstream body;
-		body << itemId;
+		const auto [backend, name] = plain_display_internal::split_display_item(itemId);
+		std::string detail = "skipped";
 		if (reason == "already installed") {
-			body << " is already installed, skipping";
+			detail = "already installed";
+		} else if (reason.find("not installed") != std::string::npos) {
+			detail = "not installed";
 		} else if (!reason.empty()) {
-			body << "  " << reason;
-		} else {
-			body << " skipped";
+			detail = reason;
 		}
-		const std::string line =
-		    plain_display_internal::format_item_action_line(plain_display_internal::kSkippedMark,
-		                                                    decorateSkippedMarker(body.str()));
+		const std::string line = package_row_prefix(decorateSkippedMarker(plain_display_internal::kSkippedMark), name, backend) +
+		                         "  " + decorateSkippedMarker(detail);
 		live_->skip_item(itemId, line);
 		return;
 	}
@@ -235,10 +290,33 @@ void LiveDisplay::onItemFailure(const std::string& itemId, const std::string& re
 		return;
 	}
 	if (use_animated_session_progress()) {
-		const std::string primary = plain_display_internal::format_item_failure_primary(itemId, effectiveReason);
-		const std::string line = plain_display_internal::format_item_action_line(
-		    plain_display_internal::kErrorMark, decorateFailureMarker(primary));
-		live_->fail_item(itemId, line);
+		const auto [backend, name] = plain_display_internal::split_display_item(itemId);
+		const std::size_t newline = effectiveReason.find('\n');
+		const std::string headline = newline == std::string::npos ? effectiveReason : effectiveReason.substr(0, newline);
+		const std::string detail = newline == std::string::npos ? std::string{} : effectiveReason.substr(newline + 1);
+		std::ostringstream line;
+		line << package_row_prefix(decorateFailureMarker(plain_display_internal::kErrorMark), name, backend) << "  "
+		     << decorateFailureMarker("failed");
+		std::string detailBody = detail;
+		if (!headline.empty() && headline != "failed") {
+			if (headline.size() <= 24) {
+				line << ' ' << decorateFailureHint("(" + headline + ")");
+			} else {
+				detailBody = detailBody.empty() ? headline : headline + "\n" + detailBody;
+			}
+		}
+		if (!detailBody.empty()) {
+			std::istringstream extra(detailBody);
+			std::string extraLine;
+			while (std::getline(extra, extraLine)) {
+				if (extraLine.empty()) {
+					continue;
+				}
+				line << '\n' << plain_display_internal::kIndent << plain_display_internal::kIndent << "│ "
+				     << decorateFailureHint(extraLine);
+			}
+		}
+		live_->fail_item(itemId, line.str());
 		if (const std::optional<std::string> hint =
 		        plain_display_internal::failure_hint_for_reason(itemId, effectiveReason);
 		    hint.has_value()) {

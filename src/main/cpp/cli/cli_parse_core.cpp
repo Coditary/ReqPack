@@ -459,6 +459,16 @@ std::vector<Request> parse_arguments(const std::vector<std::string>& arguments, 
             }
         }
 
+        if (argument == "-b" || argument == "--backend") {
+            if (i + 1 >= requestArguments.size()) {
+                state.lastParseFailed = true;
+                return {};
+            }
+            currentSystem = to_lower_copy(requestArguments[++i]);
+            ensure_request(currentSystem);
+            continue;
+        }
+
         if (is_flag_argument(argument)) {
             if (!consume_request_flag(i, global_flags)) {
                 return {};
@@ -533,12 +543,6 @@ std::vector<Request> parse_arguments(const std::vector<std::string>& arguments, 
         }
 
         if (currentSystem.empty()) {
-            ensure_request(normalizedArgument);
-            currentSystem = normalizedArgument;
-            continue;
-        }
-
-        if (action != ActionType::SEARCH && !current_system_prefers_package_tokens(currentSystem, action) && knownSystems.contains(normalizedArgument)) {
             ensure_request(normalizedArgument);
             currentSystem = normalizedArgument;
             continue;

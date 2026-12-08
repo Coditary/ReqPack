@@ -361,7 +361,7 @@ TEST_CASE("logger renders raw stdout log and display trace events", "[unit][logg
     CHECK(logger_render_output_event(OutputEvent{
         .action = OutputAction::DISPLAY_ITEM_PROGRESS,
         .context = OutputContext{.source = "rqp", .progressPercent = 42, .currentBytes = 1024, .totalBytes = 2048},
-    }) == "[display:item_progress] rqp 42%  1.0 KiB / 2.0 KiB");
+    }) == "[display:item_progress] rqp 50%  1.0 KiB / 2.0 KiB");
 
     CHECK(logger_render_output_event(OutputEvent{
         .action = OutputAction::DISPLAY_ITEM_STEP,
@@ -807,5 +807,5 @@ TEST_CASE("session summary hides zero skipped and failed counts", "[unit][logger
     const std::optional<std::string> summary =
         plain_display_internal::session_summary_text(DisplayMode::INSTALL, true, 2, 0, 0);
     REQUIRE(summary.has_value());
-    CHECK(*summary == "Summary: 2 installed");
+    CHECK(*summary == "Done · 2 installed");
 }

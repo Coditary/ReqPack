@@ -169,7 +169,11 @@ void Logger::displayItemFailure(const std::string& itemId, const DiagnosticMessa
     if (quietTransactionTranscript() && plain_display_internal::is_generic_plugin_failure_summary(diagnostic.summary)) {
         return;
     }
-    displayItemFailure(itemId, diagnostic.summary);
+    std::string reason = diagnostic.summary;
+    if (quietTransactionTranscript() && !diagnostic.details.empty()) {
+        reason += "\n" + diagnostic.details;
+    }
+    displayItemFailure(itemId, reason);
     if (quietTransactionTranscript()) {
         return;
     }

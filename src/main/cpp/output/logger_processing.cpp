@@ -228,9 +228,7 @@ void Logger::routeToDisplay(const OutputEvent& event) {
             break;
         }
         case OutputAction::DISPLAY_ITEM_STEP:
-            if (!quietTransactionTranscript()) {
-                activeDisplay->onItemStep(context.source, context.message);
-            }
+            activeDisplay->onItemStep(context.source, context.message);
             break;
         case OutputAction::DISPLAY_ITEM_SUCCESS:
             activeDisplay->onItemSuccess(context.source, context.message);

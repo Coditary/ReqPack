@@ -165,7 +165,7 @@ sudo apt-get update
 sudo apt-get install -y --no-install-recommends \
   build-essential ca-certificates cmake curl git pkg-config \
   libboost-dev libcli11-dev libcurl4-openssl-dev libfmt-dev \
-  libffi-dev liblua5.4-dev libspdlog-dev libssl-dev libzstd-dev
+  libffi-dev libspdlog-dev libssl-dev libzstd-dev
 
 git clone https://github.com/Coditary/ReqPack.git
 cd ReqPack

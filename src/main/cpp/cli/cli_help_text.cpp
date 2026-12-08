@@ -244,6 +244,7 @@ std::string command_help_text(ActionType action) {
                 "Arguments:\n"
                 "  <system>                Package manager to use (e.g. apt, brew, npm)\n"
                 "  <package>               One or more package names to install\n"
+                "  -b, --backend <system>  Backend for the following package names\n"
                 "  <local-path>            Local path to install from (cannot mix with package names)\n"
                 "  <system>:<package>      Scoped package for a specific system\n"
                 "  <dir-path>              Directory containing a reqpack.lua manifest\n"

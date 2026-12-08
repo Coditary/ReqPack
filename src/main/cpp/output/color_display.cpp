@@ -90,45 +90,12 @@ std::string ColorDisplay::decorateSpinnerFrame(const std::string_view frame) con
 	return ansi_wrap(std::string(frame), scheme_.step.empty() ? "cyan" : scheme_.step);
 }
 
-std::string ColorDisplay::format_session_summary(const bool success,
-                                                 const int succeeded,
-                                                 const int skipped,
-                                                 const int failed) const {
-	const std::optional<std::string> summary =
-	    plain_display_internal::session_summary_text(sessionMode_, success, succeeded, skipped, failed);
-	if (!summary.has_value()) {
-		return {};
-	}
+std::string ColorDisplay::decorateBackendHeader(const std::string& backend) const {
+	return ansi_wrap(backend, scheme_.header.empty() ? "bold cyan" : scheme_.header);
+}
 
-	const std::string dim = "bright_black";
-	const std::string okSpec = scheme_.summaryOk.empty() ? "bold green" : scheme_.summaryOk;
-	const std::string failSpec = scheme_.summaryFail.empty() ? "bold red" : scheme_.summaryFail;
-
-	const char* verb = "updated";
-	switch (sessionMode_) {
-		case DisplayMode::INSTALL:
-			verb = "installed";
-			break;
-		case DisplayMode::REMOVE:
-			verb = "removed";
-			break;
-		default:
-			break;
-	}
-
-	std::ostringstream stream;
-	stream << ansi_wrap("Summary:", dim) << ' '
-	       << ansi_wrap(std::to_string(succeeded) + " " + verb, okSpec);
-	if (skipped > 0) {
-		stream << ansi_wrap(", " + std::to_string(skipped) + " skipped", scheme_.step.empty() ? dim : scheme_.step);
-	}
-	if (failed > 0) {
-		stream << ansi_wrap(", " + std::to_string(failed) + " failed", failSpec);
-	}
-	if (!success || failed > 0) {
-		return decorateSummaryFail(stream.str());
-	}
-	return stream.str();
+std::string ColorDisplay::decoratePackageName(const std::string& name) const {
+	return ansi_wrap(name, "bold");
 }
 
 std::string ColorDisplay::decorateFailureHint(const std::string& text) const {

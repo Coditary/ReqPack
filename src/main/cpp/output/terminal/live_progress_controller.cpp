@@ -12,11 +12,16 @@
 
 #include <algorithm>
 #include <sstream>
+#include <utility>
 
 namespace reqpack::terminal {
 
 LiveProgressController::LiveProgressController(std::ostream& stream, LineFormatter formatter)
     : stream_(stream), formatLine_(std::move(formatter)) {}
+
+void LiveProgressController::set_header_formatter(std::function<std::string(const std::string&)> formatter) {
+	formatHeader_ = std::move(formatter);
+}
 
 void LiveProgressController::begin_session(const std::string& bannerLine) {
 	std::lock_guard<std::mutex> lock(mutex_);
@@ -26,8 +31,30 @@ void LiveProgressController::begin_session(const std::string& bannerLine) {
 	spinnerGeneration_ = 0;
 	suspended_ = false;
 	cursorGuard_ = std::make_unique<CursorGuard>();
-	stream_ << bannerLine << '\n';
+	order_.clear();
+	if (!bannerLine.empty()) {
+		stream_ << bannerLine << '\n';
+	}
 	stream_.flush();
+}
+
+void LiveProgressController::seed_items(const std::vector<std::string>& itemIds) {
+	std::lock_guard<std::mutex> lock(mutex_);
+	for (const std::string& itemId : itemIds) {
+		if (items_.contains(itemId)) {
+			continue;
+		}
+		items_[itemId] = ItemRuntime{
+		    .status = DisplayItemStatus{
+		        .id = itemId,
+		        .label = itemId,
+		        .step = "starting",
+		        .state = DisplayItemState::PENDING,
+		    },
+		};
+		order_.push_back(itemId);
+	}
+	redraw_progress(true);
 }
 
 void LiveProgressController::write_inplace_line(const std::string& text, const bool end_with_newline) {
@@ -64,12 +91,10 @@ void LiveProgressController::end_session(const bool /*success*/,
                                        const std::string& summaryLine) {
 	{
 		std::lock_guard<std::mutex> lock(mutex_);
-		clear_active_progress_rows();
-		activeProgressLines_ = 0;
-		progressStarted_ = false;
+		redraw_progress(true);
 	}
 	if (!summaryLine.empty()) {
-		stream_ << summaryLine << '\n';
+		stream_ << '\n' << summaryLine << '\n';
 	}
 	stream_.flush();
 	cursorGuard_.reset();
@@ -77,15 +102,19 @@ void LiveProgressController::end_session(const bool /*success*/,
 
 void LiveProgressController::begin_item(const std::string& itemId, const std::string& label) {
 	std::lock_guard<std::mutex> lock(mutex_);
-	items_[itemId] = ItemRuntime{
-	    .status = DisplayItemStatus{
-	        .id = itemId,
-	        .label = label,
-	        .metrics = DisplayProgressMetrics{.percent = 0},
-	        .step = "starting",
-	        .state = DisplayItemState::RUNNING,
-	    },
-	};
+	auto it = items_.find(itemId);
+	if (it == items_.end()) {
+		it = items_.emplace(itemId, ItemRuntime{}).first;
+		order_.push_back(itemId);
+	}
+	it->second.status.id = itemId;
+	it->second.status.label = label.empty() ? itemId : label;
+	it->second.status.state = DisplayItemState::RUNNING;
+	if (it->second.status.step.empty()) {
+		it->second.status.step = "starting";
+	}
+	++spinnerGeneration_;
+	redraw_progress(true);
 }
 
 void LiveProgressController::note_step(const std::string& itemId, const std::string& step) {
@@ -216,44 +245,50 @@ void LiveProgressController::resume_after_external_output() {
 }
 
 void LiveProgressController::redraw_progress(const bool /*force*/) {
-	if (suspended_) {
-		return;
-	}
-	const std::vector<std::string> running = running_item_ids();
-	if (running.empty()) {
+	if (suspended_ || order_.empty()) {
 		return;
 	}
 
-	if (running.size() == 1) {
-		const ItemRuntime& runtime = items_.at(running.front());
-		const std::string_view spinner = braille_spinner_frame(spinnerGeneration_ + runtime.spinnerTick);
-		const std::string line = formatLine_(running.front(), runtime.status, spinner, style_);
-		if (progressStarted_ && activeProgressLines_ == 1) {
-			write_inplace_line(line, false);
-		} else {
-			write_inplace_line(line, false);
+	std::vector<std::string> lines;
+	std::string previousBackend;
+	bool wroteGroup = false;
+	for (const std::string& id : order_) {
+		const ItemRuntime& runtime = items_.at(id);
+		const auto [backend, name] = plain_display_internal::split_display_item(id);
+		(void)name;
+		if (backend != previousBackend) {
+			if (wroteGroup) {
+				lines.emplace_back();
+			}
+			if (!backend.empty()) {
+				lines.push_back(formatHeader_ ? formatHeader_(backend) : backend);
+			}
+			previousBackend = backend;
+			wroteGroup = true;
 		}
-		activeProgressLines_ = 1;
-		progressStarted_ = true;
-		stream_.flush();
+		if (!runtime.frozenLine.empty()) {
+			std::istringstream frozen(runtime.frozenLine);
+			std::string frozenLine;
+			while (std::getline(frozen, frozenLine)) {
+				lines.push_back(frozenLine);
+			}
+			continue;
+		}
+		const std::string_view spinner = braille_spinner_frame(spinnerGeneration_ + runtime.spinnerTick);
+		lines.push_back(formatLine_(id, runtime.status, spinner, style_));
+	}
+	if (lines.empty()) {
 		return;
 	}
 
 	if (progressStarted_ && activeProgressLines_ > 0) {
 		move_cursor_up(stream_, activeProgressLines_);
 	}
-	for (std::size_t index = 0; index < running.size(); ++index) {
-		const std::string& id = running[index];
-		const ItemRuntime& runtime = items_.at(id);
-		const std::string_view spinner = braille_spinner_frame(spinnerGeneration_ + runtime.spinnerTick);
-		const std::string line = formatLine_(id, runtime.status, spinner, style_);
+	for (const std::string& line : lines) {
 		write_carriage_return_erase(stream_);
-		stream_ << line << kEraseLine;
-		if (index + 1 < running.size()) {
-			stream_ << '\n';
-		}
+		stream_ << line << kEraseLine << '\n';
 	}
-	activeProgressLines_ = static_cast<int>(running.size());
+	activeProgressLines_ = static_cast<int>(lines.size());
 	progressStarted_ = true;
 	stream_.flush();
 }
@@ -271,25 +306,19 @@ void LiveProgressController::complete_item(const std::string& itemId, const bool
 			it->second.status.metrics.percent = 100;
 			it->second.status.step = "done";
 		}
+		if (it != items_.end()) {
+			it->second.frozenLine = markerLine;
+		}
 		if (suspended_) {
 			if (it != items_.end() && !markerLine.empty()) {
 				it->second.pendingOutcomeLine = markerLine;
-			} else if (!markerLine.empty()) {
-				stream_ << markerLine << '\n';
 			}
 			return;
 		}
-		if (progressStarted_ && activeProgressLines_ > 0) {
-			if (activeProgressLines_ == 1) {
-				write_inplace_line(markerLine, true);
-			} else {
-				clear_active_progress_rows();
-				stream_ << markerLine << kEraseLine << '\n';
-			}
-			activeProgressLines_ = 0;
-			progressStarted_ = false;
-		} else if (!markerLine.empty()) {
+		if (it == items_.end() && !markerLine.empty()) {
 			stream_ << markerLine << '\n';
+		} else {
+			redraw_progress(true);
 		}
 	}
 	stream_.flush();
@@ -299,12 +328,14 @@ void LiveProgressController::skip_item(const std::string& itemId, const std::str
 	{
 		std::lock_guard<std::mutex> lock(mutex_);
 		auto it = items_.find(itemId);
-		if (it != items_.end()) {
-			it->second.status.state = DisplayItemState::SKIPPED;
+		if (it == items_.end()) {
+			it = items_.emplace(itemId, ItemRuntime{}).first;
+			order_.push_back(itemId);
 		}
-	}
-	if (!line.empty()) {
-		stream_ << line << '\n';
+		it->second.status.state = DisplayItemState::SKIPPED;
+		it->second.frozenLine = line;
+		it->second.outcomePrinted = true;
+		redraw_progress(true);
 	}
 	stream_.flush();
 }
@@ -313,17 +344,14 @@ void LiveProgressController::fail_item(const std::string& itemId, const std::str
 	{
 		std::lock_guard<std::mutex> lock(mutex_);
 		auto it = items_.find(itemId);
-		if (it != items_.end()) {
-			it->second.status.state = DisplayItemState::FAILED;
+		if (it == items_.end()) {
+			it = items_.emplace(itemId, ItemRuntime{}).first;
+			order_.push_back(itemId);
 		}
-		if (progressStarted_ && activeProgressLines_ > 0) {
-			clear_active_progress_rows();
-			activeProgressLines_ = 0;
-			progressStarted_ = false;
-		}
-	}
-	if (!line.empty()) {
-		stream_ << line << '\n';
+		it->second.status.state = DisplayItemState::FAILED;
+		it->second.frozenLine = line;
+		it->second.outcomePrinted = true;
+		redraw_progress(true);
 	}
 	stream_.flush();
 }

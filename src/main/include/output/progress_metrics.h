@@ -69,13 +69,13 @@ inline int clamp_progress_percent(int percent) {
 
 inline std::optional<int> resolve_progress_percent(const DisplayProgressMetrics& metrics,
 	                                               std::optional<int> fallbackPercent = std::nullopt) {
-	if (metrics.percent.has_value()) {
-		return clamp_progress_percent(metrics.percent.value());
-	}
 	if (metrics.currentBytes.has_value() && metrics.totalBytes.has_value() && metrics.totalBytes.value() > 0) {
 		const long double ratio = static_cast<long double>(metrics.currentBytes.value()) /
 		                         static_cast<long double>(metrics.totalBytes.value());
 		return clamp_progress_percent(static_cast<int>(std::llround(ratio * 100.0L)));
+	}
+	if (metrics.percent.has_value()) {
+		return clamp_progress_percent(metrics.percent.value());
 	}
 	if (fallbackPercent.has_value()) {
 		return clamp_progress_percent(fallbackPercent.value());

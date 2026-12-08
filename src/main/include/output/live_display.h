@@ -3,9 +3,11 @@
 #include "output/plain_display.h"
 #include "output/terminal/live_progress_controller.h"
 
+#include <chrono>
 #include <memory>
 #include <optional>
 #include <string_view>
+#include <unordered_map>
 
 // ─────────────────────────────────────────────────────────────────────────────
 // LiveDisplay — TTY progress UI with in-place rendering (indicators cursor API).
@@ -24,6 +26,8 @@ protected:
 	bool use_animated_session_progress() const;
 
 	virtual std::string decorateSpinnerFrame(std::string_view frame) const;
+	virtual std::string decorateBackendHeader(const std::string& backend) const;
+	virtual std::string decoratePackageName(const std::string& name) const;
 	virtual std::string format_live_progress_line(const std::string& itemId,
 	                                              const DisplayItemStatus& status,
 	                                              std::string_view spinnerFrame) const;
@@ -54,6 +58,12 @@ protected:
 private:
 	std::unique_ptr<reqpack::terminal::LiveProgressController> live_;
 	std::vector<std::string> sessionItems_;
+	std::chrono::steady_clock::time_point sessionStarted_{};
+	std::unordered_map<std::string, std::chrono::steady_clock::time_point> itemStarted_;
+
+	std::size_t name_column_width(const std::string& backend) const;
+	std::string package_row_prefix(const std::string& marker, const std::string& name, const std::string& backend) const;
+	std::string format_elapsed(const std::string& itemId) const;
 
 	std::string format_session_banner(DisplayMode mode, const std::vector<std::string>& items) const;
 };
