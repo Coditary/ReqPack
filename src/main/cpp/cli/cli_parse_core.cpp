@@ -2,6 +2,8 @@
 
 #include "cli_help_text.h"
 #include "cli_parse_request_flags.h"
+
+#include "platform/common/artifact_context.h"
 #include "cli_parse_shared.h"
 #include "cli_parse_targets.h"
 #include "cli_plugin_commands.h"
@@ -100,6 +102,7 @@ std::vector<Request> parse_arguments(const std::vector<std::string>& arguments, 
     std::string snapshotOutputPath;
     std::string packOutputPath;
     std::string packPayloadPath;
+    ArtifactSelection artifactSelection;
 
     if (arguments.empty()) {
         return requests;
@@ -283,6 +286,16 @@ std::vector<Request> parse_arguments(const std::vector<std::string>& arguments, 
 
     auto consume_request_flag = [&](std::size_t& index, std::vector<std::string>& flags) -> bool {
         const std::string& argument = requestArguments[index];
+        const ArtifactFlagConsumeResult artifactFlag =
+            consume_artifact_request_flag(action, requestArguments, index, artifactSelection);
+        if (artifactFlag.status == ArtifactFlagConsume::Failed) {
+            state.lastParseFailed = true;
+            state.lastParseError = artifactFlag.error;
+            return false;
+        }
+        if (artifactFlag.status == ArtifactFlagConsume::Consumed) {
+            return true;
+        }
         const std::size_t previousFlagCount = flags.size();
         if (consume_package_result_filter_flag(action, requestArguments, index, flags)) {
             if (flags.size() == previousFlagCount) {
@@ -605,6 +618,9 @@ std::vector<Request> parse_arguments(const std::vector<std::string>& arguments, 
             for (const std::string& system : discover_primary_systems(config)) {
                 requests.push_back(Request{.action = action, .system = system});
             }
+        } else if (action == ActionType::LIST && artifactSelection.scopeExplicit &&
+                   artifactSelection.scope == "project") {
+            requests.push_back(Request {.action = action});
         } else {
             requests.push_back(Request{.action = action, .system = "rqp"});
         }
@@ -720,6 +736,16 @@ std::vector<Request> parse_arguments(const std::vector<std::string>& arguments, 
         request.flags = global_flags;
         request.outputPath = snapshotOutputPath;
         requests.push_back(std::move(request));
+    }
+
+    const bool stampArtifact = action == ActionType::INSTALL || action == ActionType::REMOVE ||
+                               action == ActionType::UPDATE || action == ActionType::LIST ||
+                               action == ActionType::OUTDATED;
+    if (stampArtifact) {
+        for (Request& request : requests) {
+            request.artifact = artifactSelection;
+            append_artifact_selection_flags(request.flags, artifactSelection);
+        }
     }
 
     return requests;

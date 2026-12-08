@@ -26,3 +26,23 @@ TEST_CASE("query result json includes latestVersion for outdated items", "[unit]
     CHECK(json.find("\"latestVersion\":\"8.0\"") != std::string::npos);
     CHECK(json.find("\"status\":\"outdated\"") != std::string::npos);
 }
+
+TEST_CASE("query result json includes artifact scope type and paths", "[unit][output][json]") {
+    PackageInfo item {.system = "rqp", .name = "librqp", .version = "1.3.1", .status = "installed"};
+    item.scope = "project";
+    item.artifactType = "devel";
+    item.hasPaths = true;
+    item.paths.root = "/home/user/proj/.rqp/pkg/librqp-1.3.1";
+    item.paths.lib = {"/home/user/proj/.rqp/pkg/librqp-1.3.1/lib"};
+    item.paths.include = {"/home/user/proj/.rqp/pkg/librqp-1.3.1/include"};
+    item.paths.pkgconfig = {"/home/user/proj/.rqp/pkg/librqp-1.3.1/lib/pkgconfig"};
+
+    const std::string json = serialize_run_result_json(build_query_packages_document(ActionType::LIST, {item}));
+    CHECK(json.find("\"status\":\"installed\"") != std::string::npos);
+    CHECK(json.find("\"scope\":\"project\"") != std::string::npos);
+    CHECK(json.find("\"type\":\"devel\"") != std::string::npos);
+    CHECK(json.find("\"bin\":[]") != std::string::npos);
+    CHECK(json.find("\"lib\":[\"/home/user/proj/.rqp/pkg/librqp-1.3.1/lib\"]") != std::string::npos);
+    CHECK(json.find("\"include\":[\"/home/user/proj/.rqp/pkg/librqp-1.3.1/include\"]") != std::string::npos);
+    CHECK(json.find("\"pkgconfig\":[\"/home/user/proj/.rqp/pkg/librqp-1.3.1/lib/pkgconfig\"]") != std::string::npos);
+}

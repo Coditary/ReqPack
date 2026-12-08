@@ -104,6 +104,31 @@ std::string serialize_package_info_object(const PackageInfo& info) {
 	append_json_string_list_field(stream, "replaces", info.replaces, firstField);
 	append_json_string_list_field(stream, "binaries", info.binaries, firstField);
 	append_json_string_list_field(stream, "tags", info.tags, firstField);
+	append_json_string_field(stream, "scope", info.scope, firstField);
+	append_json_string_field(stream, "type", info.artifactType, firstField);
+	if (info.hasPaths) {
+		if (!firstField) {
+			stream << ',';
+		}
+		firstField = false;
+		stream << "\"paths\":{";
+		stream << "\"root\":\"" << rqp_json_escape(info.paths.root) << "\"";
+		auto append_list = [&](const std::string& key, const std::vector<std::string>& values) {
+			stream << ",\"" << rqp_json_escape(key) << "\":[";
+			for (std::size_t index = 0; index < values.size(); ++index) {
+				if (index > 0) {
+					stream << ',';
+				}
+				stream << '"' << rqp_json_escape(values[index]) << '"';
+			}
+			stream << ']';
+		};
+		append_list("bin", info.paths.bin);
+		append_list("lib", info.paths.lib);
+		append_list("include", info.paths.include);
+		append_list("pkgconfig", info.paths.pkgconfig);
+		stream << '}';
+	}
 	for (const auto& [key, value] : info.extraFields) {
 		append_json_string_field(stream, key, value, firstField);
 	}
@@ -127,7 +152,11 @@ RunResultJsonDocument build_query_packages_document(ActionType action, const std
 		if (action == ActionType::OUTDATED && !item.latestVersion.empty()) {
 			jsonItem.latestVersion = item.latestVersion;
 		}
-		jsonItem.status = status;
+		jsonItem.status = !item.status.empty() ? item.status : status;
+		jsonItem.scope = item.scope;
+		jsonItem.type = item.artifactType;
+		jsonItem.paths = item.paths;
+		jsonItem.hasPaths = item.hasPaths;
 		document.items.push_back(std::move(jsonItem));
 	}
 	return document;

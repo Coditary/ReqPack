@@ -424,6 +424,11 @@ std::string format_package_info(const PackageInfo& info) {
 
 	std::vector<SectionRow> metadata;
 	append_row(metadata, "System", system_label(info));
+	append_row(metadata, "Scope", info.scope);
+	append_row(metadata, "Type", info.artifactType);
+	if (info.hasPaths) {
+		append_row(metadata, "Root", info.paths.root);
+	}
 	const std::string target = package_table_platform_label(info);
 	append_row(metadata, "Target", target);
 	append_row(metadata, "License", info.license);

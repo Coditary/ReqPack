@@ -114,6 +114,20 @@ std::vector<std::string> list_global_flag_completions(const std::string& prefix)
         "--dump-completion",
         "--complete-subcommands",
         "--complete-global-flags",
+        "-S",
+        "--scope",
+        "-g",
+        "--global",
+        "-p",
+        "--project",
+        "-e",
+        "--env",
+        "--cache",
+        "-C",
+        "--dir",
+        "--group",
+        "-t",
+        "--type",
     };
 
     return completion::filter_by_prefix(kGlobalFlags, prefix);

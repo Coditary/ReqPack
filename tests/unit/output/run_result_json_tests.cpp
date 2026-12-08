@@ -26,6 +26,27 @@ TEST_CASE("run result json groups packages by system with status and errors", "[
     CHECK(json.find("\"name\":\"curl\"") != std::string::npos);
 }
 
+TEST_CASE("run result json includes scope type and paths for mutation rows", "[unit][output][json]") {
+    RunResultJsonDocument document;
+    document.ok = true;
+    RunResultJsonItem item;
+    item.system = "npm";
+    item.name = "eslint";
+    item.version = "9.0.0";
+    item.status = "installed";
+    item.scope = "project";
+    item.type = "lib";
+    item.hasPaths = true;
+    item.paths.root = "/tmp/proj/node_modules/eslint";
+    document.items.push_back(std::move(item));
+
+    const std::string json = serialize_run_result_json(document);
+    CHECK(json.find("\"scope\":\"project\"") != std::string::npos);
+    CHECK(json.find("\"type\":\"lib\"") != std::string::npos);
+    CHECK(json.find("\"paths\"") != std::string::npos);
+    CHECK(json.find("/tmp/proj/node_modules/eslint") != std::string::npos);
+}
+
 TEST_CASE("run result status mapping covers install remove update and dry-run", "[unit][output][json]") {
     CHECK(run_result_status_for_action(ActionType::INSTALL, true, false) == "installed");
     CHECK(run_result_status_for_action(ActionType::REMOVE, true, false) == "removed");
