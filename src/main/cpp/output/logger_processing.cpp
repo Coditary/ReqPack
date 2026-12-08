@@ -98,7 +98,7 @@ bool should_mirror_plugin_artifact_to_display(const OutputContext& context, cons
 }
 
 bool should_mirror_transcript_message(const Logger& logger, const std::string& text) {
-	if (!logger.quietTransactionTranscript()) {
+	if (logger.isConsoleOutputEnabled()) {
 		return true;
 	}
 	return !plain_display_internal::is_transaction_chatter_message(text);
@@ -177,7 +177,11 @@ void Logger::routeToDisplay(const OutputEvent& event) {
                 if (itemScoped) {
                     activeDisplay->onItemFailure(context.source, context.payload);
                 } else {
-                    activeDisplay->onMessage(context.payload.empty() ? "failed" : "failed: " + context.payload, displaySource);
+                    const std::string line =
+                        context.payload.empty() ? std::string {"failed"} : "failed: " + context.payload;
+                    if (should_mirror_transcript_message(*this, line)) {
+                        activeDisplay->onMessage(line, displaySource);
+                    }
                 }
                 break;
             }
@@ -284,7 +288,8 @@ void Logger::processEvent(const OutputEvent& event) {
                 logger->log(event.context.level, logger_render_output_event(event));
             }
             if (categoryEnabled && activeDisplay != nullptr && event.context.level >= spdlog::level::warn
-                && !consoleOutputEnabled.load(std::memory_order_acquire)) {
+                && !consoleOutputEnabled.load(std::memory_order_acquire)
+                && should_mirror_transcript_message(*this, logger_format_message(event.context))) {
                 activeDisplay->onMessage(logger_format_message(event.context));
             }
             if (event.context.level == spdlog::level::critical) {

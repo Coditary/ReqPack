@@ -66,7 +66,8 @@ std::optional<std::string> canonical_request_flag_token(ActionType action, const
     if (argument == "--json") {
         return std::nullopt;
     }
-    if (action == ActionType::UPDATE && is_request_all_packages_flag(argument)) {
+    if ((action == ActionType::UPDATE || action == ActionType::LIST || action == ActionType::OUTDATED) &&
+        is_request_all_packages_flag(argument)) {
         return std::string {"all"};
     }
     if (action == ActionType::UPDATE && is_request_plugins_flag(argument)) {

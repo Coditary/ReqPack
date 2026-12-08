@@ -423,7 +423,10 @@ bool is_transaction_chatter_message(const std::string& text) {
 	if (starts_with_prefix(trimmed, "status ")) {
 		return true;
 	}
-	if (trimmed == "done") {
+	if (trimmed == "done" || trimmed == "failed") {
+		return true;
+	}
+	if (starts_with_prefix(trimmed, "failed:") || starts_with_prefix(trimmed, "failed ")) {
 		return true;
 	}
 	if (starts_with_prefix(trimmed, "progress")) {

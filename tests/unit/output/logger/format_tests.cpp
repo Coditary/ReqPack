@@ -573,15 +573,33 @@ TEST_CASE("logger routes non-item plugin callbacks as display messages", "[unit]
     logger.emit(OutputAction::PLUGIN_EVENT, OutputContext{.source = "plugin", .scope = "smoke", .eventName = "ack", .payload = "y"});
     logger.flushSync();
 
-    REQUIRE(display.messages.size() == 7);
+    REQUIRE(display.messages.size() == 2);
     CHECK(display.messages[0].source == "smoke");
-    CHECK(display.messages[0].text == "progress 7%");
-    CHECK(display.messages[1].text == "progress 41%  16.4 MiB / 40.0 MiB  2.5 MiB/s");
-    CHECK(display.messages[2].text == "status 17");
-    CHECK(display.messages[3].text == "ack y");
-    CHECK(display.messages[4].text == "done");
-    CHECK(display.messages[5].text == "failed: soft-fail");
-    CHECK(display.messages[6].text == "ack: y");
+    CHECK(display.messages[0].text == "ack y");
+    CHECK(display.messages[1].text == "ack: y");
+
+    logger.setDisplay(nullptr);
+    logger.setConsoleOutput(true);
+    logger.flushSync();
+}
+
+TEST_CASE("logger hides plugin-scoped exec failures without verbose console", "[unit][logger][display]") {
+    Logger& logger = Logger::instance();
+    RecordingDisplay display;
+
+    logger.flushSync();
+    logger.setConsoleOutput(false);
+    logger.setDisplay(&display);
+
+    logger.emit(OutputAction::PLUGIN_EVENT,
+                OutputContext{.source = "plugin",
+                              .scope = "dnf",
+                              .eventName = "failed",
+                              .payload = "dnf exited with code 1"});
+    logger.flushSync();
+
+    CHECK(display.messages.empty());
+    CHECK(display.failures.empty());
 
     logger.setDisplay(nullptr);
     logger.setConsoleOutput(true);

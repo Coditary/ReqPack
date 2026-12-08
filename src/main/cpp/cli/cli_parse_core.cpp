@@ -601,8 +601,12 @@ std::vector<Request> parse_arguments(const std::vector<std::string>& arguments, 
     }
 
     if ((action == ActionType::LIST || action == ActionType::OUTDATED) && requests.empty()) {
-        for (const std::string& system : discover_primary_systems(config)) {
-            requests.push_back(Request{.action = action, .system = system});
+        if (has_flag(global_flags, "all")) {
+            for (const std::string& system : discover_primary_systems(config)) {
+                requests.push_back(Request{.action = action, .system = system});
+            }
+        } else {
+            requests.push_back(Request{.action = action, .system = "rqp"});
         }
     }
 
@@ -617,6 +621,11 @@ std::vector<Request> parse_arguments(const std::vector<std::string>& arguments, 
         request.flags.erase(
             std::remove(request.flags.begin(), request.flags.end(), "plugins"),
             request.flags.end());
+        if (action == ActionType::LIST || action == ActionType::OUTDATED) {
+            request.flags.erase(
+                std::remove(request.flags.begin(), request.flags.end(), "all"),
+                request.flags.end());
+        }
 
         if (action == ActionType::UPDATE && updatePluginWrapperMode && !request.system.empty() &&
             request.system != "sys" && request.system != "rqp" && !request.usesLocalTarget && request.packages.empty()) {
