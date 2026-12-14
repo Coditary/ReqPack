@@ -16,7 +16,7 @@ defaults:
 
 env:
   RELEASE_ID: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || github.sha }}
-  GO_VERSION: "1.23"
+  GO_VERSION: "1.23.6"
 
 jobs:
   build-artifacts:

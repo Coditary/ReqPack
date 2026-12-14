@@ -13,7 +13,7 @@ defaults:
 
 env:
   RELEASE_ID: ${{ github.sha }}
-  GO_VERSION: "1.23"
+  GO_VERSION: "1.23.6"
 
 jobs:
   build-artifacts:

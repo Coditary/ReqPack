@@ -78,11 +78,17 @@ apt-get install -y --no-install-recommends \
     libboost-dev libcli11-dev libcurl4-openssl-dev libfmt-dev \
     libffi-dev libspdlog-dev libssl-dev libzstd-dev
 
+go_version="${GO_VERSION:-1.23.6}"
+case "${go_version}" in
+    *.*.*) ;;
+    1.23) go_version="1.23.6" ;;
+    *) go_version="${go_version}.0" ;;
+esac
 go_arch=amd64
 case "$(uname -m)" in
     aarch64|arm64) go_arch=arm64 ;;
 esac
-curl -fsSL "https://go.dev/dl/go${GO_VERSION}.linux-${go_arch}.tar.gz" -o /tmp/go.tgz
+curl -fsSL "https://go.dev/dl/go${go_version}.linux-${go_arch}.tar.gz" -o /tmp/go.tgz
 rm -rf /usr/local/go
 tar -C /usr/local -xzf /tmp/go.tgz
 export PATH="/usr/local/go/bin:${PATH}"
