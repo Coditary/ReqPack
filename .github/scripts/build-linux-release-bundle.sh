@@ -35,6 +35,7 @@ out_name="$(basename "$output_archive")"
 completion_dir="${REQPACK_COMPLETION_DIR:-}"
 if [ -z "$completion_dir" ]; then
     for candidate in \
+        "${repo_root}/coditary-shared/completion" \
         "${HOME}/Dev/Coditary/shared/Shared-Cpp/completion" \
         "${repo_root}/../../Coditary/shared/Shared-Cpp/completion" \
         "${repo_root}/../Coditary/shared/Shared-Cpp/completion"; do
@@ -52,7 +53,7 @@ if [ -n "$completion_dir" ] && [ -f "${completion_dir}/CMakeLists.txt" ]; then
     extra_mount=(-v "${completion_dir}:/completion:ro")
     cmake_completion_arg="-DCOMPLETION_DIR=/completion"
 else
-    printf 'Shared-Cpp completion not found; set REQPACK_COMPLETION_DIR or clone Coditary/shared\n' >&2
+    printf 'Shared-Cpp completion not found; set REQPACK_COMPLETION_DIR or clone Coditary/Shared-Cpp\n' >&2
     exit 1
 fi
 
@@ -85,6 +86,9 @@ curl -fsSL "https://go.dev/dl/go${GO_VERSION}.linux-${go_arch}.tar.gz" -o /tmp/g
 rm -rf /usr/local/go
 tar -C /usr/local -xzf /tmp/go.tgz
 export PATH="/usr/local/go/bin:${PATH}"
+
+curl --proto "=https" --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable --profile minimal
+export PATH="/root/.cargo/bin:${PATH}"
 
 cd /src
 rm -rf build

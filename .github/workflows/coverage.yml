@@ -16,7 +16,7 @@ defaults:
 
 jobs:
   coverage:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
     env:
@@ -28,6 +28,12 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      - name: Checkout Coditary/Shared-Cpp (completion)
+        uses: actions/checkout@v4
+        with:
+          repository: Coditary/Shared-Cpp
+          path: coditary-shared
 
       - name: Set up Go
         uses: actions/setup-go@v5
@@ -52,14 +58,22 @@ jobs:
           bash .github/scripts/setup-sol2.sh "${{ github.workspace }}/third_party/include"
           echo "SOL2_INCLUDE_DIR=${{ github.workspace }}/third_party/include" >> "$GITHUB_ENV"
 
+      - name: Install Rust toolchain
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable --profile minimal
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
       - name: Configure coverage build
         run: |
+          # shellcheck disable=SC1091
+          source "${HOME}/.cargo/env" 2>/dev/null || export PATH="${HOME}/.cargo/bin:${PATH}"
           cmake -S . -B "${COVERAGE_BUILD_DIR}" \
             -DCMAKE_BUILD_TYPE=Debug \
             -DREQPACK_ENABLE_COVERAGE=ON \
             -DRQP_SECURITY_CORE_BUILD_TESTS=ON \
             -DREQPACK_GO_EXECUTABLE="$(command -v go)" \
-            -DSOL2_INCLUDE_DIR="${SOL2_INCLUDE_DIR}"
+            -DSOL2_INCLUDE_DIR="${SOL2_INCLUDE_DIR}" \
+            -DCOMPLETION_DIR="${{ github.workspace }}/coditary-shared/completion"
 
       - name: Build coverage targets
         run: cmake --build "${COVERAGE_BUILD_DIR}" --target ReqPack reqpack_test_targets

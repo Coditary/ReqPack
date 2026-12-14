@@ -10,6 +10,8 @@ function(resolve_completion)
 
     if(NOT COMPLETION_DIR)
         set(_completion_candidates
+            "${CMAKE_SOURCE_DIR}/coditary-shared/completion"
+            "${CMAKE_SOURCE_DIR}/../coditary-shared/completion"
             "$ENV{HOME}/Dev/Coditary/shared/Shared-Cpp/completion"
             "${CMAKE_SOURCE_DIR}/../../Coditary/shared/Shared-Cpp/completion"
             "${CMAKE_SOURCE_DIR}/../../../Coditary/shared/Shared-Cpp/completion"
@@ -24,7 +26,7 @@ function(resolve_completion)
 
     if(NOT COMPLETION_DIR OR NOT EXISTS "${COMPLETION_DIR}/CMakeLists.txt")
         message(FATAL_ERROR
-            "Shared-Cpp completion not found. Clone Coditary/shared or set -DCOMPLETION_DIR=...")
+            "Shared-Cpp completion not found. Clone Coditary/Shared-Cpp or set -DCOMPLETION_DIR=...")
     endif()
 
     add_subdirectory("${COMPLETION_DIR}" "${CMAKE_BINARY_DIR}/_deps/completion-build")

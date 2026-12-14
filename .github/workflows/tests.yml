@@ -39,7 +39,7 @@ jobs:
             runner: ubuntu-24.04-arm
             family: linux
           - target: aarch64-darwin
-            runner: macos-14
+            runner: macos-15
             family: macos
           - target: x86_64-windows
             runner: windows-latest
@@ -80,6 +80,7 @@ jobs:
             ${{ matrix.msys_package_prefix }}-zstd
             ${{ matrix.msys_package_prefix }}-cli11
             ${{ matrix.msys_package_prefix }}-go
+            ${{ matrix.msys_package_prefix }}-rust
 
       - name: Compute cache scope
         if: matrix.family != 'windows'
@@ -108,12 +109,15 @@ jobs:
         if: matrix.family == 'macos'
         run: |
           brew install ccache cmake cli11 fmt spdlog boost zstd openssl@3 lua@5.4 libffi go
+          if ! command -v rustc >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable --profile minimal
+          fi
           {
             echo "BREW_PREFIX=$(brew --prefix)"
             echo "OPENSSL_PREFIX=$(brew --prefix openssl@3)"
             echo "LUA_PREFIX=$(brew --prefix lua@5.4)"
             echo "ZSTD_PREFIX=$(brew --prefix zstd)"
-            echo "PATH=$(brew --prefix go)/bin:${PATH}"
+            echo "PATH=$(brew --prefix go)/bin:${HOME}/.cargo/bin:${PATH}"
           } >> "$GITHUB_ENV"
 
       - name: Install sol2 headers
@@ -129,14 +133,11 @@ jobs:
           ccache --set-config=max_size="$CCACHE_MAXSIZE"
           ccache --zero-stats
 
-      - name: Prepare Shared-Cpp completion
-        if: matrix.family == 'linux'
-        run: |
-          mkdir -p "${{ github.workspace }}/../../Coditary"
-          if [ ! -f "${{ github.workspace }}/../../Coditary/shared/Shared-Cpp/completion/CMakeLists.txt" ]; then
-            git clone --depth 1 https://github.com/Coditary/shared.git \
-              "${{ github.workspace }}/../../Coditary/shared"
-          fi
+      - name: Checkout Coditary/Shared-Cpp (completion)
+        uses: actions/checkout@v4
+        with:
+          repository: Coditary/Shared-Cpp
+          path: coditary-shared
 
       - name: Build Linux targets
         if: matrix.family == 'linux'
@@ -165,6 +166,7 @@ jobs:
             -DOPENSSL_ROOT_DIR="${OPENSSL_PREFIX}" \
             -DREQPACK_ZSTD_LIBRARY="${ZSTD_PREFIX}/lib/libzstd.dylib" \
             -DSOL2_INCLUDE_DIR="${{ github.workspace }}/third_party/include" \
+            -DCOMPLETION_DIR="${{ github.workspace }}/coditary-shared/completion" \
             -DLUA_INCLUDE_DIR="${LUA_PREFIX}/include/lua" \
             -DLUA_LIBRARIES="${LUA_PREFIX}/lib/liblua.5.4.dylib"
           mkdir -p release-artifacts build-artifacts
@@ -177,14 +179,15 @@ jobs:
         run: |
           export PATH="${MSYSTEM_PREFIX}/bin:${PATH}"
           case "${MSYSTEM}" in
-            UCRT64) command -v cmake gcc g++ ninja go ;;
-            CLANGARM64) command -v cmake clang clang++ ninja go ;;
+            UCRT64) command -v cmake gcc g++ ninja go rustc cargo ;;
+            CLANGARM64) command -v cmake clang clang++ ninja go rustc cargo ;;
             *) echo "Unsupported MSYSTEM: ${MSYSTEM}" >&2; exit 1 ;;
           esac
           rm -rf build build-artifacts
           mkdir -p build-artifacts
           bash .github/scripts/configure-build.sh build windows \
-            -DSOL2_INCLUDE_DIR="$(pwd)/third_party/include"
+            -DSOL2_INCLUDE_DIR="$(pwd)/third_party/include" \
+            -DCOMPLETION_DIR="$(pwd)/coditary-shared/completion"
           bash .github/scripts/archive-build-tree.sh build "build-artifacts/build-tree-${{ matrix.target }}.tar.gz"
 
       - name: Upload build tree
@@ -231,7 +234,7 @@ jobs:
             runner: ubuntu-24.04-arm
             family: linux
           - target: aarch64-darwin
-            runner: macos-14
+            runner: macos-15
             family: macos
           - target: x86_64-windows
             runner: windows-latest
@@ -429,7 +432,7 @@ jobs:
       matrix:
         include:
           - target: aarch64-darwin
-            runner: macos-14
+            runner: macos-15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
