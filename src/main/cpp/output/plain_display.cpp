@@ -64,11 +64,24 @@ size_t codepoint_display_width(const wchar_t codepoint) {
 	if ((cp >= 0x1F000 && cp <= 0x1FFFF) || (cp >= 0x2600 && cp <= 0x27BF) || (cp >= 0xFE00 && cp <= 0xFE0F)) {
 		return 2;
 	}
+#ifdef _WIN32
+	if (cp < 0x20 || (cp >= 0x7F && cp < 0xA0) || (cp >= 0x0300 && cp <= 0x036F)) {
+		return 0;
+	}
+	if ((cp >= 0x1100 && cp <= 0x115F) || (cp >= 0x2E80 && cp <= 0xA4CF)
+	    || (cp >= 0xAC00 && cp <= 0xD7A3) || (cp >= 0xF900 && cp <= 0xFAFF)
+	    || (cp >= 0xFE10 && cp <= 0xFE19) || (cp >= 0xFE30 && cp <= 0xFE6F)
+	    || (cp >= 0xFF00 && cp <= 0xFF60) || (cp >= 0xFFE0 && cp <= 0xFFE6)) {
+		return 2;
+	}
+	return 1;
+#else
 	const int width = wcwidth(codepoint);
 	if (width > 0) {
 		return static_cast<size_t>(width);
 	}
 	return 1;
+#endif
 }
 
 bool skip_terminal_escape_sequence(const std::string& text, size_t& index) {
