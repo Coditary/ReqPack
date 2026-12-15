@@ -75,8 +75,13 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y --no-install-recommends \
     build-essential ca-certificates cmake curl git pkg-config \
-    libboost-dev libcli11-dev libcurl4-openssl-dev libfmt-dev \
+    libboost-dev libcurl4-openssl-dev libfmt-dev \
     libffi-dev libspdlog-dev libssl-dev libzstd-dev
+
+git clone --depth 1 --branch v2.4.2 https://github.com/CLIUtils/CLI11.git /tmp/cli11
+cmake -S /tmp/cli11 -B /tmp/cli11-build -DCLI11_BUILD_TESTS=OFF -DCLI11_BUILD_EXAMPLES=OFF -DCLI11_BUILD_DOCS=OFF
+cmake --install /tmp/cli11-build --prefix /usr/local
+rm -rf /tmp/cli11 /tmp/cli11-build
 
 go_version="${GO_VERSION:-1.23.6}"
 case "${go_version}" in

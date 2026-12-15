@@ -54,6 +54,8 @@ if [ "$target_family" = "windows" ]; then
         CLANGARM64)
             c_compiler=clang
             cxx_compiler=clang++
+            # Catch2 v2.13.10 uses std::nothrow without <new>, which modern libc++ no longer includes transitively.
+            cmake_args+=("-DCMAKE_CXX_FLAGS=-include new")
             ;;
         *)
             echo "Unsupported MSYSTEM for Windows builds: ${MSYSTEM:-}" >&2
