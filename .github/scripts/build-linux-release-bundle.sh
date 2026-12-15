@@ -92,10 +92,12 @@ curl -fsSL "https://go.dev/dl/go${go_version}.linux-${go_arch}.tar.gz" -o /tmp/g
 rm -rf /usr/local/go
 tar -C /usr/local -xzf /tmp/go.tgz
 export PATH="/usr/local/go/bin:${PATH}"
+export GOFLAGS="-buildvcs=false"
 
 curl --proto "=https" --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable --profile minimal
 export PATH="/root/.cargo/bin:${PATH}"
 
+git config --global --add safe.directory /src
 cd /src
 rm -rf build
 mkdir -p third_party/include
