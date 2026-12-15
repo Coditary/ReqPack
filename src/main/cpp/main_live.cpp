@@ -956,7 +956,11 @@ int run_live_command(ReqPackConfig& config,
             }
             if (row.image.find(":nix") != std::string::npos || row.system == "nix") {
                 live_log(logger, "selecting fedora bundle build for nix live row(s)");
+#ifdef _WIN32
+                _putenv_s("REQPACK_LIVE_BUNDLE_IMAGE", "fedora:44");
+#else
                 setenv("REQPACK_LIVE_BUNDLE_IMAGE", "fedora:44", 1);
+#endif
                 break;
             }
         }

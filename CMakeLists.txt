@@ -464,6 +464,14 @@ target_include_directories(reqpack_cli_unit_tests PRIVATE
     tests/cpp
 )
 
+if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND WIN32)
+    # Catch2 v2.13.10 uses std::nothrow without <new>, which modern libc++ no longer includes transitively.
+    target_compile_options(reqpack_cli_unit_tests PRIVATE -include new)
+    if(TARGET security_core_unit_tests)
+        target_compile_options(security_core_unit_tests PRIVATE -include new)
+    endif()
+endif()
+
 set(_reqpack_test_target_deps reqpack_cli_unit_tests)
 if(RQP_SECURITY_CORE_BUILD_TESTS AND TARGET security_core_unit_tests)
     list(APPEND _reqpack_test_target_deps security_core_unit_tests)

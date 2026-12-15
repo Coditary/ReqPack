@@ -40,8 +40,8 @@ apt-get update
 apt-get install -y --no-install-recommends ca-certificates tar
 mkdir -p /opt/rqp
 tar -xzf /rqp.tgz -C /opt/rqp
-/opt/rqp --help >/dev/null
-/opt/rqp version >/dev/null
+/opt/rqp/rqp --help >/dev/null
+/opt/rqp/rqp version >/dev/null
 '
 
 printf 'Smoke OK on %s: %s\n' "$image" "$bundle_archive"
